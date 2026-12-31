@@ -1,26 +1,25 @@
 """The server. Start it with: uvicorn api.main:app --reload"""
 
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 
 from collectors.base import Collector
 from collectors.earthquakes import EarthquakeCollector
+from collectors.fires import FireCollector
 from core.confidence import assess
 from core.grouping import group_reports
 
-REFRESH_EVERY = timedelta(minutes=5)
-
 app = FastAPI(title="proofmap")
-collectors: list[Collector] = [EarthquakeCollector()]
+collectors: list[Collector] = [EarthquakeCollector(), FireCollector()]
 last_attempt: dict[str, datetime] = {}
 
 
 def refresh_if_due(now: datetime) -> None:
     for collector in collectors:
         previous = last_attempt.get(collector.name)
-        if previous is None or now - previous >= REFRESH_EVERY:
+        if previous is None or now - previous >= collector.refresh_every:
             last_attempt[collector.name] = now
             collector.refresh()
 

@@ -8,6 +8,7 @@ from core.models import Report
 
 class Collector(ABC):
     name: str
+    refresh_every = timedelta(minutes=5)
     stale_after = timedelta(hours=1)
 
     def __init__(self) -> None:

@@ -7,8 +7,9 @@ next question: **how do you know?**
 
 ## Status
 
-Early. The server collects earthquakes, groups reports and explains its
-confidence. The map, the fire collector and the news collector are not built.
+Early. The server collects earthquakes and satellite fire detections, groups
+reports and explains its confidence. The map and the news collector are not
+built.
 
 ## Run it
 

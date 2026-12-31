@@ -5,19 +5,17 @@ from datetime import datetime, timezone
 import httpx
 
 from collectors.base import Collector
+from collectors.region import in_east_africa
 from core.models import Report
 
 URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
-
-# A rough box around East Africa: south, north, west, east.
-SOUTH, NORTH, WEST, EAST = -12.0, 15.0, 28.0, 52.0
 
 
 def parse(data: dict) -> list[Report]:
     reports = []
     for feature in data["features"]:
         longitude, latitude = feature["geometry"]["coordinates"][:2]
-        if not (SOUTH <= latitude <= NORTH and WEST <= longitude <= EAST):
+        if not in_east_africa(latitude, longitude):
             continue
         details = feature["properties"]
         reports.append(Report(

@@ -17,11 +17,13 @@ Never show a claim without its evidence, its age and its weaknesses.
 
 - Copy detection compares titles only. It misses reworded copies.
 - The limits of 25 km, 24 hours and 60% are guesses that need real examples.
+- Satellite heat is not always fire. Volcanoes and factories also appear.
+- Farm fires less than 25 km apart are joined into one event.
 - Reports live in memory and are lost when the server stops.
 - The evidence card's "other explanation" and "missing" parts are not built.
 
 ## Next steps
 
-1. A fire collector, then a news collector.
+1. A news collector.
 2. A database for reports.
 3. The map and the evidence card.

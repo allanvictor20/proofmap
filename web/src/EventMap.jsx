@@ -1,8 +1,8 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
-import { FILL, headline, isFaint, where } from './words.js';
+import { FILL, headline, isFaint, onMap, where } from './words.js';
 
-const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a', landslide: '#74501f', storm: '#8a2f74' };
+const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a', landslide: '#74501f', storm: '#8a2f74', volcano: '#c25a00' };
 
 export default function EventMap({ events, region, selectedId, onSelect }) {
   const box = useRef(null);
@@ -36,7 +36,7 @@ export default function EventMap({ events, region, selectedId, onSelect }) {
   useEffect(() => {
     marks.current.clearLayers();
     // Draw the surest last, so they sit on top of a crowd of weak ones.
-    for (const event of [...events].reverse()) {
+    for (const event of events.filter(onMap).reverse()) {
       const selected = event.id === selectedId;
       const faint = isFaint(event) && !selected;
       const mark = L.circleMarker([event.latitude, event.longitude], {
@@ -55,7 +55,7 @@ export default function EventMap({ events, region, selectedId, onSelect }) {
   // Bring an event chosen from the list into view.
   useEffect(() => {
     const event = events.find((item) => item.id === selectedId);
-    if (event) map.current.panInside([event.latitude, event.longitude], { padding: [60, 60] });
+    if (event && onMap(event)) map.current.panInside([event.latitude, event.longitude], { padding: [60, 60] });
   }, [selectedId]);
 
   return <div ref={box} className="map" aria-label="Map of events. The same events are listed beside it." />;

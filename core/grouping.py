@@ -37,12 +37,22 @@ def group_reports(reports: list[Report]) -> list[Event]:
 
     To stay fast, events are filed in bands of latitude as tall as the
     distance limit. A match can only be in the same band or the ones beside it.
+
+    Volcanoes and outbreaks have names, so those are matched by name instead.
     """
     events: list[Event] = []
+    named: dict[tuple[str, str, str], Event] = {}  # one event for each volcano or outbreak
     bands: dict[int, list[int]] = {}  # band -> positions in the events list
     band_height = degrees(MAX_DISTANCE_KM / EARTH_RADIUS_KM)
 
     for report in sorted(reports, key=lambda r: (r.observed_at, r.id)):
+        if report.topic:
+            key = (report.kind, report.topic, report.country)
+            if key not in named:
+                named[key] = Event(kind=report.kind)
+                events.append(named[key])
+            named[key].reports.append(report)
+            continue
         band = floor(report.latitude / band_height)
         nearest: tuple[float, int] | None = None
         for number in (band - 1, band, band + 1):

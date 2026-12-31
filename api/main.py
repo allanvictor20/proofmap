@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from collectors.base import Collector
 from collectors.earthquakes import EarthquakeCollector
 from collectors.fires import FireCollector
+from collectors.health import HealthCollector
 from collectors.news import NewsCollector
 from collectors.region import EAST, NORTH, SOUTH, WEST
 from collectors.weather import WeatherCollector
@@ -28,11 +29,12 @@ from core.store import Store
 ROOT = Path(__file__).parent.parent
 RETRY_AFTER_FAILURE = timedelta(minutes=5)
 SHOW_FOR = timedelta(days=2)
+SHOW_OUTBREAKS_FOR = timedelta(days=45)
 MAX_COPIES_SENT = 20
 
 store = Store(os.environ.get("PROOFMAP_DB", ROOT / "data" / "proofmap.db"))
 collectors: list[Collector] = [
-    EarthquakeCollector(), FireCollector(), WeatherCollector(), NewsCollector(),
+    EarthquakeCollector(), FireCollector(), WeatherCollector(), HealthCollector(), NewsCollector(),
 ]
 
 
@@ -66,7 +68,7 @@ def other_heat_near(event: Event, reports: list[Report]) -> int:
     Two satellites, or two passes, that see one spot must count it once. So this
     counts squares of about 2 km, not detections.
     """
-    if not {"news", "satellite"} <= event.types:
+    if event.kind != "fire" or not {"news", "satellite"} <= event.types:
         return 0
     news = next(r for r in event.reports if r.source_type == "news")
 
@@ -78,6 +80,7 @@ def other_heat_near(event: Event, reports: list[Report]) -> int:
         square(report)
         for report in reports
         if report.source_type == "satellite"
+        and report.kind == "fire"
         and abs(report.observed_at - news.observed_at) <= timedelta(hours=24)
         and km_between(report.latitude, report.longitude, news.latitude, news.longitude) <= 50
     }
@@ -88,13 +91,19 @@ def describe(event: Event, reports: list[Report], collected: set[str], now: date
     assessment = assess(event, now, other_heat_near(event, reports))
     # Not simply the first report, which may be heat we set aside, or only a clue.
     first = next(r for r in assessment.independent_reports if r.kind == event.kind)
+    if event.kind == "outbreak":
+        place = first.country
+    else:
+        place = describe_point(first.latitude, first.longitude)
     details = asdict(assessment)
     details["copy_count"] = len(assessment.copies)
     details["copies"] = details["copies"][:MAX_COPIES_SENT]
     return {
         "id": event.reports[0].id,
         "kind": event.kind,
-        "place": describe_point(first.latitude, first.longitude),
+        "topic": first.topic,
+        "place": place,
+        "is_over": event.is_over,
         "latitude": first.latitude,
         "longitude": first.longitude,
         "last_seen": event.last_seen,
@@ -113,7 +122,7 @@ def current_events(now: datetime) -> list[dict]:
     key = (store.version, now.replace(second=0, microsecond=0))
     with _cache_lock:
         if _cache["key"] != key:
-            reports = store.since(now - SHOW_FOR)
+            reports = store.since(now - SHOW_FOR, outbreaks_since=now - SHOW_OUTBREAKS_FOR)
             collected = {collector.source_type for collector in collectors}
             _cache["events"] = [
                 describe(event, reports, collected, now) for event in group_reports(reports)

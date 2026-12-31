@@ -13,7 +13,8 @@ sure we are and why, what else it could be, and what is missing.
 | United States Geological Survey | Earthquakes | 5 minutes |
 | Two satellites, through NASA | Strong heat, which may be fire | 30 minutes |
 | Open-Meteo weather model | Very heavy rain and strong wind at 100 towns, clues for floods, landslides and storms | 3 hours |
-| 11 news feeds | Stories about fires, floods, storms, landslides and earthquakes | 15 minutes |
+| World Health Organization | Confirmed outbreaks of disease | 6 hours |
+| 12 news feeds | Stories about all of these, and about volcanoes | 15 minutes |
 
 No keys or accounts are needed.
 
@@ -75,4 +76,5 @@ cd web && npm test
 ## Please note
 
 proofmap is an experiment. **Do not use it for emergencies.** It can be late,
-incomplete or wrong. Follow your local authorities.
+incomplete or wrong. Follow your local authorities, and your ministry of health for
+anything about disease.

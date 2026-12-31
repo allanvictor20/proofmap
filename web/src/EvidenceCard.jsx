@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ago, coordinates, headline, safeLink } from './words.js';
+import { ago, coordinates, headline, onMap, safeLink } from './words.js';
 
 function Points({ title, items }) {
   if (items.length === 0) return null;
@@ -44,8 +44,13 @@ export default function EvidenceCard({ event, onClose }) {
       <h2 ref={title} tabIndex={-1}>{headline(event)}</h2>
       <p className="detail">
         {event.place && <>{event.place}<br /></>}
-        {coordinates(event.latitude, event.longitude)}, last seen {ago(event.last_seen)}
+        {onMap(event)
+          ? <>{coordinates(event.latitude, event.longitude)}, last seen {ago(event.last_seen)}</>
+          : <>Last report {ago(event.last_seen)}. It may affect only part of the country, so it is not on the map.</>}
       </p>
+      {event.kind === 'outbreak' && (
+        <p className="advice">This is not medical advice. Follow your ministry of health.</p>
+      )}
       <p className="confidence">
         <span className={`meter ${event.confidence}`} aria-hidden="true" />
         Confidence: <strong>{event.confidence}</strong>

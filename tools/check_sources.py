@@ -2,13 +2,15 @@
 
 from collectors.earthquakes import EarthquakeCollector
 from collectors.fires import FireCollector
+from collectors.health import HealthCollector
 from collectors.news import NewsCollector
 from collectors.weather import WeatherCollector
 
 
 def main() -> int:
     failed = 0
-    for collector in (EarthquakeCollector(), FireCollector(), WeatherCollector(), NewsCollector()):
+    for collector in (EarthquakeCollector(), FireCollector(), WeatherCollector(), HealthCollector(),
+                      NewsCollector()):
         print(f"\n{collector.name}")
         try:
             reports = collector.fetch()

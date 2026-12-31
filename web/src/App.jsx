@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import EventMap from './EventMap.jsx';
 import EvidenceCard from './EvidenceCard.jsx';
-import { ago, bySureness, choose, headline, sourceMessage, where } from './words.js';
+import { ago, bySureness, choose, headline, isFaint, sourceMessage, where } from './words.js';
 
 const LISTED = 50;
-const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['storm', 'Storms'], ['earthquake', 'Earthquakes']];
+const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['storm', 'Storms'], ['earthquake', 'Earthquakes'],
+  ['volcano', 'Volcanoes'], ['outbreak', 'Outbreaks']];
 const EMPTY = { events: [], sources: [], region: null };
 
 export default function App() {
@@ -47,6 +48,9 @@ export default function App() {
     () => choose(data.events, hidden, atLeast).sort(bySureness),
     [data, hidden, atLeast],
   );
+  // Heat that only a satellite saw is summed up, or it would bury everything else.
+  const listed = shown.filter((event) => !isFaint(event));
+  const faint = shown.length - listed.length;
   const toggle = (kind) => setHidden((now) => (now.includes(kind) ? now.filter((k) => k !== kind) : [...now, kind]));
   const selected = data.events.find((event) => event.id === selectedId);
   const close = useCallback(() => setSelectedId(null), []);
@@ -114,10 +118,16 @@ export default function App() {
               </label>
             </fieldset>
             <section>
-              <h2>{shown.length === 0 ? 'No events to show' : `${shown.length} event${shown.length === 1 ? '' : 's'}`}</h2>
-              {shown.length > LISTED && <p className="detail">The {LISTED} surest are listed. The map shows all of them.</p>}
+              <h2>{listed.length === 0 ? (faint > 0 ? 'Nothing beyond satellite heat' : 'No events to show') : `${listed.length} event${listed.length === 1 ? '' : 's'}`}</h2>
+              {faint > 0 && (
+                <p className="detail">
+                  The map also shows {faint.toLocaleString()} hot spot{faint === 1 ? '' : 's'} that only a satellite has
+                  seen. Most are probably farm or grass fires. Choose one on the map for details.
+                </p>
+              )}
+              {listed.length > LISTED && <p className="detail">The {LISTED} surest are listed here.</p>}
               <ul className="events">
-                {shown.slice(0, LISTED).map((event) => (
+                {listed.slice(0, LISTED).map((event) => (
                   <li key={event.id}>
                     <button type="button" className={event.kind} onClick={() => setSelectedId(event.id)}>
                       <span className={`mark ${event.confidence}`} aria-hidden="true" />

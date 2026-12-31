@@ -1,4 +1,4 @@
-"""Stories about fires, floods, storms, earthquakes and landslides, from news feeds."""
+"""Stories about disasters and outbreaks of disease, from news feeds."""
 
 import html
 import re
@@ -10,10 +10,13 @@ from email.utils import parsedate_to_datetime
 from defusedxml import ElementTree
 
 from collectors.base import Collector, download
+from core.diseases import outbreak_in, without_diseases
 from core.models import Report
-from core.places import countries_in, find_place
+from core.places import countries_in, countries_in_order, find_place
+from core.volcanoes import volcano_named
 
 MAX_AGE = timedelta(days=2)
+MAX_OUTBREAK_AGE = timedelta(days=14)  # outbreaks last longer, and so does their ending
 
 
 @dataclass(frozen=True)
@@ -40,12 +43,15 @@ FEEDS = [
     _all_africa("South Sudan", "southsudan"),
     _all_africa("Ethiopia", "ethiopia"),
     _all_africa("Somalia", "somalia"),
+    _all_africa("Democratic Republic of the Congo", "congo_kinshasa"),
 ]
 
 # Read from top to bottom: "mudslide after floods" is filed as a landslide.
 KINDS = {
     "landslide": r"\b(?:land|mud|rock)[- ]?slides?\b",
     "earthquake": r"\b(?:earth)?quakes?\b|\btremors?\b",
+    "volcano": r"\bvolcano(?:es)?\b.*\b(?:erupt\w*|lava|ash|smoke|tremors?)|\berupts?\b.*\bvolcano|\blava\b|"
+               r"\bvolcanic eruption\b|\bvolcano alert\b",
     "flood": r"\b(?:flash )?flood(?:s|ed|ing|waters?)?\b",
     "storm": r"\b(?:hail|thunder|wind|rain|dust|sand)[- ]?storms?\b|\bcyclones?\b|\bstrong winds?\b|"
              r"\blightning (?:kill|strike|struck|hit|injure)\w*|\bstruck by lightning\b|"
@@ -105,7 +111,7 @@ class Story:
 
 
 def read_stories(xml: bytes, feed: Feed, now: datetime) -> list[Story]:
-    """Every recent story in one feed, whatever it is about."""
+    """Every story from the last two weeks in one feed, whatever it is about."""
     root = ElementTree.fromstring(xml)
     if root.tag != "rss":
         raise ValueError("not a news feed")
@@ -123,7 +129,7 @@ def read_stories(xml: bytes, feed: Feed, now: datetime) -> list[Story]:
         if published.tzinfo is None:
             published = published.replace(tzinfo=timezone.utc)
         published = min(published.astimezone(timezone.utc), now)
-        if not title or not link or now - published > MAX_AGE:
+        if not title or not link or now - published > MAX_OUTBREAK_AGE:
             continue
 
         publisher, country = feed.publisher, feed.country
@@ -138,25 +144,61 @@ def read_stories(xml: bytes, feed: Feed, now: datetime) -> list[Story]:
     return stories
 
 
+def outbreak_country(story: Story, over: bool) -> str | None:
+    """The one country an outbreak story is about, or None if that is unclear."""
+    title = without_diseases(story.title)
+    named = countries_in_order(title)
+    if len(named) == 1 or (named and over):
+        return named[0]  # "Kenya's outbreak over as Congo's goes on" is about Kenya
+    if named:
+        return None
+    town = find_place(title, "", story.country)
+    if town:
+        return town.country
+    named = countries_in_order(without_diseases(story.summary))
+    if len(named) > 1:
+        return None
+    return named[0] if named else story.country
+
+
+def judge(story: Story, now: datetime) -> tuple[str, Report | None]:
+    """What we make of a story: "used", "no place" or "turned down"."""
+    common = dict(id=f"news:{story.link}", source=story.publisher, source_type="news",
+                  title=story.title, observed_at=story.published, url=story.link,
+                  summary=story.summary)
+
+    outbreak = outbreak_in(story.title)
+    if outbreak:
+        disease, status = outbreak
+        country = outbreak_country(story, status == "over")
+        if country is None:
+            return "no place", None
+        return "used", Report(kind="outbreak", latitude=None, longitude=None, topic=disease,
+                              country=country, status=status, **common)
+
+    kind = kind_of(story.title)
+    if kind is None or now - story.published > MAX_AGE:
+        return "turned down", None
+    volcano = volcano_named(story.title) if kind == "volcano" else None
+    if volcano:
+        return "used", Report(kind=kind, latitude=volcano.latitude, longitude=volcano.longitude,
+                              topic=volcano.name, **common)
+    place = find_place(story.title, story.summary, story.country)
+    if place is None:
+        return "no place", None
+    return "used", Report(kind=kind, latitude=place.latitude, longitude=place.longitude, **common)
+
+
 def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int, int]:
     """The reports in one feed, how many stories had no clear place, and how many
-    recent stories were read in all."""
+    stories from the last two days were read in all."""
     stories = read_stories(xml, feed, now)
-    reports, unplaced = [], 0
-    for story in stories:
-        kind = kind_of(story.title)
-        if kind is None:
-            continue
-        place = find_place(story.title, story.summary, story.country)
-        if place is None:
-            unplaced += 1
-            continue
-        reports.append(Report(
-            id=f"news:{story.link}", source=story.publisher, source_type="news", kind=kind,
-            title=story.title, latitude=place.latitude, longitude=place.longitude,
-            observed_at=story.published, url=story.link, summary=story.summary,
-        ))
-    return reports, unplaced, len(stories)
+    judged = [judge(story, now) for story in stories]
+    return (
+        [report for _, report in judged if report],
+        sum(result == "no place" for result, _ in judged),
+        sum(now - story.published <= MAX_AGE for story in stories),
+    )
 
 
 class NewsCollector(Collector):

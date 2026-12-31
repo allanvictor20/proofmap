@@ -20,6 +20,9 @@ Never show a claim without its evidence, its age and its weaknesses.
 | Medium | Two independent sources, or an official automatic measurement |
 | High | Three independent sources of at least two types, or an official measurement checked by a specialist |
 
+Outbreaks are stricter. They stay at low, however many papers report them, until
+the World Health Organization confirms them.
+
 ## Decisions
 
 1. **Only a source can correct its own report.** Events are worked out from
@@ -37,7 +40,12 @@ Never show a claim without its evidence, its age and its weaknesses.
 6. **Uncertain events look uncertain.** Marks go from hollow to solid.
 7. **A clue is not an event.** Heavy rain can support a landslide that somebody
    reported, but rain alone never puts a landslide on the map.
-8. **Events, not people.** proofmap does not track individuals.
+8. **Outbreaks get extra care.** A false alarm does real harm. So news alone never
+   confirms one, an outbreak is never drawn as a dot, and "declared over" is
+   believed until there are newer reports.
+9. **A volcano is not a fire.** Heat near a volcano that often erupts is labelled
+   as the volcano's.
+10. **Events, not people.** proofmap does not track individuals.
 
 ## Considered and left out
 
@@ -57,6 +65,11 @@ Never show a claim without its evidence, its age and its weaknesses.
   small, sudden storms.
 - Two satellites are used. They pass only a few times a day and cannot see
   through thick cloud.
+- The World Health Organization lists only serious or unusual outbreaks, and rarely
+  says when one ends. Smaller confirmed outbreaks stay at low.
+- If no feed carries the news that an outbreak has ended, it stays on the page for
+  up to 45 days after its last report.
+- Only four volcanoes are known, and their reach is a guess.
 - Other explanations come from a fixed list for each kind of event.
 
 ## Before a public launch

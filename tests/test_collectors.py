@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -173,8 +174,8 @@ def test_the_review_explains_each_headline(monkeypatch, capsys):
     monkeypatch.setattr(review_news, "download", lambda url: Answer())
     review_news.main()
     printed = capsys.readouterr().out
-    assert "ON THE MAP   fire, Gulu" in printed
-    assert "NO PLACE     fire" in printed
+    assert "USED         fire, Gulu, Uganda" in printed
+    assert "NO PLACE\n    Fire destroys store" in printed
     assert "TURNED DOWN\n    Minister under fire" in printed
     assert "Budget" not in printed
 
@@ -221,6 +222,18 @@ def test_reports_survive_a_restart_and_are_forgotten_after_a_week(store):
     reopened = Store(store.path)
     assert reopened.since(NOW - timedelta(days=30)) == [new]
     assert reopened.last_success("news") == NOW
+
+
+def test_an_older_database_still_opens(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE reports (id TEXT PRIMARY KEY, source TEXT, source_type TEXT,
+            kind TEXT, title TEXT, latitude REAL, longitude REAL, observed_at TEXT, url TEXT,
+            summary TEXT, trust TEXT)""")
+        db.execute("INSERT INTO reports VALUES ('a','A','news','fire','x',1,30,?,'','','reported')",
+                   (NOW.isoformat(),))
+    [report] = Store(path).since(NOW - timedelta(days=1))
+    assert (report.id, report.topic, report.country) == ("a", "", "")
 
 
 def test_a_source_can_correct_its_own_report(store):

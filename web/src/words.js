@@ -1,10 +1,21 @@
 // Turns data into the words and marks people see.
 
-const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood', landslide: 'landslide', storm: 'storm' };
+const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood', landslide: 'landslide', storm: 'storm', volcano: 'volcanic activity' };
 const CERTAINTY = { low: 'Possible', medium: 'Likely', high: 'Well-supported' };
 
 export function headline(event) {
+  if (event.kind === 'outbreak') {
+    if (event.is_over) return `${capital(event.topic)} outbreak reported over`;
+    return event.confidence === 'high'
+      ? `Confirmed ${event.topic} outbreak`
+      : `Unconfirmed reports of ${event.topic}`;
+  }
+  if (event.kind === 'volcano' && event.topic) return `Heat at ${event.topic} volcano`;
   return `${CERTAINTY[event.confidence]} ${KIND_NAMES[event.kind] ?? event.kind}`;
+}
+
+function capital(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function ago(time, now = new Date()) {
@@ -17,7 +28,12 @@ export function ago(time, now = new Date()) {
 }
 
 export function where(event) {
-  return event.place ?? coordinates(event.latitude, event.longitude);
+  return event.place ?? (onMap(event) ? coordinates(event.latitude, event.longitude) : 'place unknown');
+}
+
+// An outbreak covers a whole country, so one dot would claim too much.
+export function onMap(event) {
+  return event.latitude !== null && event.longitude !== null;
 }
 
 export function coordinates(latitude, longitude) {
@@ -57,6 +73,7 @@ export function choose(events, hidden, atLeast) {
 // are drawn small, and never drown out better-supported events.
 export function isFaint(event) {
   return event.confidence === 'low'
+    && event.kind === 'fire'
     && event.independent_reports.every((report) => report.source_type === 'satellite');
 }
 

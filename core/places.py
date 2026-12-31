@@ -36,13 +36,17 @@ NEEDS_CLUE = {
     "molo", "maua", "wote", "bute", "makutano", "majengo", "victoria", "central",
     "university", "industrial", "airport", "market", "mission", "station", "hope",
 }
-COUNTRY_WORDS = {
+COUNTRY_WORDS: dict[str, str | None] = {
     "burundi": "Burundi", "djibouti": "Djibouti", "eritrea": "Eritrea",
     "ethiopia": "Ethiopia", "kenya": "Kenya", "malawi": "Malawi", "rwanda": "Rwanda",
     "south sudan": "South Sudan", "sudan": "Sudan", "somalia": "Somalia",
     "tanzania": "Tanzania", "uganda": "Uganda", "yemen": "Yemen", "zambia": "Zambia",
     "congo": "Democratic Republic of the Congo", "drc": "Democratic Republic of the Congo",
     "dr congo": "Democratic Republic of the Congo",
+    "democratic republic of the congo": "Democratic Republic of the Congo",
+    # These contain a country's name but mean something else.
+    "republic of the congo": None, "congo-brazzaville": None, "congo republic": None,
+    "crimean-congo": None,
 }
 BEFORE = r"(?:\b(?:in|at|near|around|outside|from|of|hits?|hit by|ravages?|rocks?|guts)\s+)"
 AFTER = (r"(?:\s+(?:district|town|city|county|municipality|market|region|state|zone|"
@@ -54,14 +58,19 @@ _NAMES = re.compile(
 )
 
 
+_COUNTRIES = re.compile(
+    # Longest first, so "south sudan" is not read as "sudan".
+    r"\b(" + "|".join(sorted(COUNTRY_WORDS, key=len, reverse=True)) + r")\b", re.IGNORECASE)
+
+
+def countries_in_order(text: str) -> list[str]:
+    """The countries a text names, in the order it names them."""
+    found = (COUNTRY_WORDS[match.group(1).lower()] for match in _COUNTRIES.finditer(text))
+    return list(dict.fromkeys(country for country in found if country))
+
+
 def countries_in(text: str) -> set[str]:
-    lowered = text.lower()
-    found = set()
-    for word in sorted(COUNTRY_WORDS, key=len, reverse=True):
-        if re.search(rf"\b{word}\b", lowered):
-            found.add(COUNTRY_WORDS[word])
-            lowered = re.sub(rf"\b{word}\b", " ", lowered)  # "south sudan" is not "sudan"
-    return found
+    return set(countries_in_order(text))
 
 
 def find_place(title: str, summary: str = "", home: str | None = None) -> Place | None:

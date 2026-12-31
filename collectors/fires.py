@@ -12,6 +12,7 @@ from math import floor
 from collectors.base import Collector, download
 from collectors.region import in_east_africa
 from core.models import Report
+from core.volcanoes import volcano_at
 
 # NASA retired a third satellite, Suomi NPP, on 2 November 2026. Its file still
 # downloads, but it is empty. That is why parse() refuses an empty file.
@@ -69,17 +70,19 @@ def parse(text: str, satellite: str) -> tuple[list[Report], int]:
     for (seen, row_number, column_number), detections in squares.items():
         power, latitude, longitude = max(detections)  # the strongest heat
         count = len(detections)
+        volcano = volcano_at(latitude, longitude)
         reports.append(Report(
             id=f"{satellite.lower()}:{seen:%Y%m%dT%H%M}:{row_number}:{column_number}",
             source="NASA satellite",
             source_type="satellite",
-            kind="fire",
+            kind="volcano" if volcano else "fire",
             title=f"Strong heat seen from space ({count} detection{'s' if count > 1 else ''}, "
                   f"up to {power:g} megawatts)",
             latitude=latitude,
             longitude=longitude,
             observed_at=seen,
             url="https://firms.modaps.eosdis.nasa.gov/map/",
+            topic=volcano.name if volcano else "",
         ))
     return reports, worldwide
 

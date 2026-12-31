@@ -5,6 +5,8 @@
 - Earthquakes: United States Geological Survey
 - Heat detections: NASA FIRMS (Fire Information for Resource Management System)
 - Weather: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
+- Outbreaks: World Health Organization, Disease Outbreak News
+- Volcanoes: Smithsonian Institution, Global Volcanism Program
 - Towns: [GeoNames](https://www.geonames.org/), CC BY 4.0, changed by removing
   accents and keeping East Africa only
 - Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors

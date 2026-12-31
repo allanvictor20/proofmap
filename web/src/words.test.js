@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, bySureness, choose, headline, isFaint, safeLink, sourceMessage, where } from './words.js';
+import { ago, bySureness, choose, headline, isFaint, onMap, safeLink, sourceMessage, where } from './words.js';
 
 const now = new Date('2027-01-01T12:00:00Z');
 
@@ -39,9 +39,18 @@ describe('words', () => {
   });
 
   it('quietens heat that only a satellite saw', () => {
-    const event = (...types) => ({ confidence: 'low', independent_reports: types.map((source_type) => ({ source_type })) });
+    const event = (...types) => ({ kind: 'fire', confidence: 'low', independent_reports: types.map((source_type) => ({ source_type })) });
     expect(isFaint(event('satellite'))).toBe(true);
     expect(isFaint(event('news'))).toBe(false);
+    expect(isFaint({ ...event('satellite'), kind: 'volcano' })).toBe(false);
+  });
+
+  it('is careful with outbreaks', () => {
+    const event = { kind: 'outbreak', topic: 'cholera', confidence: 'low', is_over: false, latitude: null, longitude: null };
+    expect(headline(event)).toBe('Unconfirmed reports of cholera');
+    expect(headline({ ...event, confidence: 'high' })).toBe('Confirmed cholera outbreak');
+    expect(headline({ ...event, confidence: 'high', is_over: true })).toBe('Cholera outbreak reported over');
+    expect(onMap(event)).toBe(false);
   });
 
   it('refuses links that are not web addresses', () => {

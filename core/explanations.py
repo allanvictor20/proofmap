@@ -11,25 +11,35 @@ OTHER_CAUSES = {
         "A volcano",
     ],
     "earthquake": ["An explosion at a mine or quarry"],
+    "volcano": ["A bush fire on the slopes"],
     "storm": ["Wind that did no damage", "An error in the weather model"],
     "flood": ["Heavy rain that drained away without flooding", "An error in the weather model"],
 }
 # What else could be true when only news has reported it.
 ONLY_NEWS = ["An old story published again", "A mistake about the place or the details"]
 
+UNCONFIRMED_OUTBREAK = [
+    "A suspected case that tests later rule out",
+    "An old story published again",
+]
+
 # The kinds of source that would help confirm each kind of event.
 HELPFUL_SOURCES = {
     "fire": {"satellite": "satellite detections of heat", "news": "news reports"},
     "earthquake": {"sensor": "sensor readings", "news": "news reports"},
     "flood": {"weather": "signs of heavy rain", "river": "river levels", "news": "news reports"},
+    "volcano": {"satellite": "satellite detections of heat", "news": "news reports"},
+    "outbreak": {"health": "notices from the World Health Organization", "news": "news reports"},
     "storm": {"weather": "signs of strong wind", "news": "news reports"},
     "landslide": {"weather": "signs of heavy rain", "ground": "ground measurements", "news": "news reports"},
 }
 
 
 def other_explanations(event: Event, assessment: Assessment) -> list[str]:
-    if assessment.confidence == "high":
+    if assessment.confidence == "high" or event.is_over:
         return []
+    if event.kind == "outbreak":
+        return UNCONFIRMED_OUTBREAK
     counted = {report.source_type for report in assessment.independent_reports}
     if counted == {"news"}:
         return ONLY_NEWS if assessment.confidence == "low" else []

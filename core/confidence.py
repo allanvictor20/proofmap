@@ -8,6 +8,7 @@ from math import exp
 from core.models import Event, Report
 
 OLD_AFTER = timedelta(hours=24)
+OUTBREAK_OLD_AFTER = timedelta(days=30)  # health notices are not daily
 # Starting guesses for spotting copies.
 SAME_TITLE = 0.6  # share of all words that both titles use
 SAME_TEXT = 0.3  # share of the shorter text's three-word phrases found in the other
@@ -28,6 +29,10 @@ class Assessment:
 
 def _count(number: int, thing: str) -> str:
     return f"{number} {thing}{'' if number == 1 else 's'}"
+
+
+def _date(moment: datetime) -> str:
+    return f"{moment.day} {moment:%B %Y}"
 
 
 def _words(text: str) -> list[str]:
@@ -91,7 +96,11 @@ def assess(event: Event, now: datetime, other_heat_within_50_km: int = 0) -> Ass
 
     types = {report.source_type for report in independent}
     trusts = {report.trust for report in event.reports}
-    if "reviewed" in trusts or (len(independent) >= 3 and len(types) >= 2):
+    if event.kind == "outbreak":
+        # Several papers can repeat one rumour, and a false alarm does real harm.
+        # So only a health authority can lift an outbreak above low.
+        confidence = "high" if "confirmed" in trusts else "low"
+    elif "reviewed" in trusts or (len(independent) >= 3 and len(types) >= 2):
         confidence = "high"
     elif "measured" in trusts or len(independent) >= 2:
         confidence = "medium"
@@ -100,6 +109,15 @@ def assess(event: Event, now: datetime, other_heat_within_50_km: int = 0) -> Ass
 
     names = list(dict.fromkeys(report.source for report in independent))
     reasons = [f"{_count(len(independent), 'independent source')}: {', '.join(names)}"]
+    if event.is_over:
+        ending = max((r for r in event.reports if r.status == "over"), key=lambda r: r.observed_at)
+        reasons.append(f"Reported over by {ending.source}, on {_date(ending.observed_at)}")
+    if "confirmed" in trusts:
+        notice = max((r for r in event.reports if r.trust == "confirmed"), key=lambda r: r.observed_at)
+        reasons.append(f"Confirmed by the {notice.source}, whose latest notice is from "
+                       f"{_date(notice.observed_at)}. Things may have changed since")
+    elif event.kind == "outbreak":
+        reasons.append("Not confirmed by a health authority that we follow, so it stays at low")
     if "reviewed" in trusts:
         reasons.append("Measured by an official network and checked by a specialist")
     elif "measured" in trusts:
@@ -112,7 +130,8 @@ def assess(event: Event, now: datetime, other_heat_within_50_km: int = 0) -> Ass
             "50 km, so this match may be luck")
     if len(types) == 1 and trusts == {"reported"}:
         reasons.append(f"Weakness: all the evidence is of one type ({types.pop()})")
-    is_old = now - event.last_seen > OLD_AFTER
+    limit = OUTBREAK_OLD_AFTER if event.kind == "outbreak" else OLD_AFTER
+    is_old = now - event.last_seen > limit
     if is_old:
-        reasons.append("No new reports in the last 24 hours")
-    return Assessment(confidence, is_old, reasons, independent, copies, set_aside)
+        reasons.append("No new reports in the last " + ("30 days" if limit.days > 1 else "24 hours"))
+    return Assessment(confidence, is_old or event.is_over, reasons, independent, copies, set_aside)

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import EventMap from './EventMap.jsx';
 import EvidenceCard from './EvidenceCard.jsx';
-import { ago, headline, place, sourceMessage } from './words.js';
+import { ago, bySureness, choose, headline, sourceMessage, where } from './words.js';
 
 const LISTED = 50;
+const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['earthquake', 'Earthquakes']];
 const EMPTY = { events: [], sources: [], region: null };
 
 export default function App() {
@@ -11,6 +12,8 @@ export default function App() {
   const [updated, setUpdated] = useState(null);
   const [offline, setOffline] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [hidden, setHidden] = useState([]);
+  const [atLeast, setAtLeast] = useState('low');
 
   useEffect(() => {
     let timer;
@@ -18,7 +21,7 @@ export default function App() {
     async function load() {
       let wait = 60_000;
       try {
-        const response = await fetch('/events');
+        const response = await fetch('/api/events');
         if (!response.ok) throw new Error(`The server answered ${response.status}`);
         const next = await response.json();
         if (!active) return;
@@ -40,16 +43,17 @@ export default function App() {
     };
   }, []);
 
-  const newest = useMemo(
-    () => [...data.events].sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen)),
-    [data],
+  const shown = useMemo(
+    () => choose(data.events, hidden, atLeast).sort(bySureness),
+    [data, hidden, atLeast],
   );
+  const toggle = (kind) => setHidden((now) => (now.includes(kind) ? now.filter((k) => k !== kind) : [...now, kind]));
   const selected = data.events.find((event) => event.id === selectedId);
   const close = useCallback(() => setSelectedId(null), []);
 
   return (
     <div className="page">
-      <EventMap events={data.events} region={data.region} selectedId={selectedId} onSelect={setSelectedId} />
+      <EventMap events={shown} region={data.region} selectedId={selectedId} onSelect={setSelectedId} />
       <main className="panel">
         {offline && (
           <p className="warning" role="alert">
@@ -69,26 +73,46 @@ export default function App() {
                 <li key={level}><span className={`mark ${level}`} aria-hidden="true" />{level}</li>
               ))}
             </ul>
+            <p className="detail">Tiny rings are heat that only a satellite has seen.</p>
             <section>
               <h2>Sources</h2>
               <ul className="sources">
                 {data.sources.map((source) => (
                   <li key={source.name} className={source.status.replace(' ', '-')}>
                     <strong>{source.name}</strong> {sourceMessage(source)}
+                    {source.note && <span className="detail">{source.note}</span>}
                   </li>
                 ))}
               </ul>
             </section>
+            <fieldset>
+              <legend>Show</legend>
+              {KINDS.map(([kind, label]) => (
+                <label key={kind} className={kind}>
+                  <input type="checkbox" checked={!hidden.includes(kind)} onChange={() => toggle(kind)} />
+                  {label}
+                </label>
+              ))}
+              <label className="wide">
+                Confidence{' '}
+                <select value={atLeast} onChange={(change) => setAtLeast(change.target.value)}>
+                  <option value="low">any</option>
+                  <option value="medium">medium or high</option>
+                  <option value="high">high only</option>
+                </select>
+              </label>
+            </fieldset>
             <section>
-              <h2>{newest.length === 0 ? 'No events to show' : `Newest of ${newest.length} events`}</h2>
+              <h2>{shown.length === 0 ? 'No events to show' : `${shown.length} event${shown.length === 1 ? '' : 's'}`}</h2>
+              {shown.length > LISTED && <p className="detail">The {LISTED} surest are listed. The map shows all of them.</p>}
               <ul className="events">
-                {newest.slice(0, LISTED).map((event) => (
+                {shown.slice(0, LISTED).map((event) => (
                   <li key={event.id}>
                     <button type="button" className={event.kind} onClick={() => setSelectedId(event.id)}>
                       <span className={`mark ${event.confidence}`} aria-hidden="true" />
                       <span>
                         <strong>{headline(event)}</strong>
-                        <span className="detail">{ago(event.last_seen)}, {place(event.latitude, event.longitude)}</span>
+                        <span className="detail">{where(event)}, {ago(event.last_seen)}</span>
                       </span>
                     </button>
                   </li>

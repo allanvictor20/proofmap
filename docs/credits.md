@@ -1,5 +1,17 @@
 # Credits
 
+## Data
+
+- Earthquakes: United States Geological Survey
+- Heat detections: NASA FIRMS (Fire Information for Resource Management System)
+- Weather: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
+- Towns: [GeoNames](https://www.geonames.org/), CC BY 4.0, changed by removing
+  accents and keeping East Africa only
+- Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- News: each story links to its publisher
+
+## Ideas
+
 proofmap borrows ideas from these projects. No code has been copied from them.
 Check a project's licence before copying any code.
 
@@ -7,7 +19,7 @@ Check a project's licence before copying any code.
 |---|---|---|
 | Small collectors, one per source | SpiderFoot | MIT |
 | Keep the last good data | Osiris | MIT |
-| Label the age of data | ShadowBroker | AGPL-3.0 |
+| Label the age of data, list other explanations | ShadowBroker | AGPL-3.0 |
 | Separate "nothing" from "no data" | World Monitor | AGPL-3.0 |
 | Facts that carry their source and dates | FollowTheMoney | MIT |
 | Matching records | OpenAleph | MIT |

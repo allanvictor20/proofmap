@@ -1,22 +1,134 @@
-from datetime import timedelta
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api import main
+from collectors import earthquakes, news, rain
 from collectors.base import Collector
-from collectors.earthquakes import parse
+from core.models import Report
+from core.places import Place
+from core.store import Store
+
+NOW = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc)
+HEADLINES = json.loads((Path(__file__).parent / "headlines.json").read_text())
 
 
-def feature(id, longitude, latitude):
+@pytest.fixture
+def store(tmp_path):
+    return Store(tmp_path / "test.db")
+
+
+# Earthquakes
+
+def feature(id, longitude, latitude, status="automatic"):
     return {"id": id, "geometry": {"coordinates": [longitude, latitude, 10]},
-            "properties": {"title": "M 4.5", "time": 1798700400000, "url": "https://example.org"}}
+            "properties": {"title": "M 4.5", "time": 1798700400000, "status": status,
+                           "url": "https://example.org"}}
 
 
-def test_only_east_african_earthquakes_are_kept():
-    reports = parse({"features": [feature("a", 30.0, 0.5), feature("b", 140.0, 35.0)]})
-    assert [r.id for r in reports] == ["usgs:a"]
-    assert (reports[0].latitude, reports[0].longitude) == (0.5, 30.0)
+def test_earthquakes_keep_the_region_and_the_review_status():
+    reports = earthquakes.parse({"features": [
+        feature("a", 30.0, 0.5), feature("b", 140.0, 35.0),
+        feature("c", 30.0, -0.5, "reviewed"), feature("d", 30.0, 1.0, "deleted")]})
+    assert [(r.id, r.trust) for r in reports] == [("usgs:a", "measured"), ("usgs:c", "reviewed")]
 
+
+# News
+
+@pytest.mark.parametrize("example", HEADLINES, ids=lambda e: e["title"][:40])
+def test_headlines_are_understood(example):
+    assert news.kind_of(example["title"]) == example["kind"]
+
+
+def feed_xml(*items):
+    body = "".join(
+        f"<item><title><![CDATA[{title}]]></title><link>https://example.org/{i}</link>"
+        f"<pubDate>{date}</pubDate><description><![CDATA[{text}]]></description></item>"
+        for i, (title, date, text) in enumerate(items))
+    return f'<?xml version="1.0"?><rss version="2.0"><channel>{body}</channel></rss>'.encode()
+
+
+ALL_AFRICA = news.Feed("AllAfrica", "https://example.org/feed", "Uganda")
+TODAY = "Sat, 02 Jan 2027 09:00:00 GMT"
+
+
+def test_republished_stories_are_credited_to_the_original_paper():
+    xml = feed_xml(("Uganda: Fire Guts Shops in Gulu", TODAY, "[Nile Post] Traders &amp; <b>owners</b> wept"))
+    [report], unplaced = news.parse(xml, ALL_AFRICA, NOW)
+    assert (report.source, report.title) == ("Nile Post", "Fire Guts Shops in Gulu")
+    assert report.summary == "Traders & owners wept"
+    assert (round(report.latitude), round(report.longitude)) == (3, 32)
+    assert unplaced == 0
+
+
+def test_old_unplaced_and_undated_stories_stay_off_the_map():
+    xml = feed_xml(
+        ("Fire in Gulu", "Mon, 21 Dec 2026 09:00:00 GMT", ""),
+        ("Fire destroys warehouse", TODAY, "No town is named here"),
+        ("Fire in Lira City", "not a date", ""))
+    assert news.parse(xml, ALL_AFRICA, NOW) == ([], 1)
+
+
+def test_a_web_page_is_not_a_news_feed():
+    with pytest.raises(Exception):
+        news.parse(b"<html><body>Please log in</body></html>", ALL_AFRICA, NOW)
+
+
+def test_one_broken_feed_is_noted_and_the_rest_still_work(monkeypatch):
+    now = datetime.now(timezone.utc)
+    xml = feed_xml(("Fire guts shops in Gulu", now.strftime("%a, %d %b %Y %H:%M:%S GMT"), ""))
+
+    class Answer:
+        content = xml
+
+    def fake_download(url, **_):
+        if "nilepost" in url:
+            raise ConnectionError("down")
+        return Answer()
+
+    monkeypatch.setattr(news, "download", fake_download)
+    collector = news.NewsCollector()
+    assert collector.fetch()
+    assert "1 of" in collector.note and "Nile Post" in collector.note
+
+    monkeypatch.setattr(news, "download", lambda url, **_: 1 / 0)
+    with pytest.raises(ConnectionError):
+        collector.fetch()
+
+
+# Rain
+
+GULU = Place("Gulu", "Uganda", 2.77, 32.30, 100_000)
+KASESE = Place("Kasese", "Uganda", 0.18, 30.08, 100_000)
+
+
+def rainfall(mm_each_hour):
+    times = [NOW - timedelta(hours=36) + timedelta(hours=h) for h in range(48)]
+    return {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in times],
+                       "precipitation": [mm_each_hour] * 47 + [None]}}
+
+
+def test_only_the_last_24_hours_of_heavy_rain_count():
+    [report] = rain.parse([rainfall(3), rainfall(1)], [GULU, KASESE], NOW)
+    assert "Gulu" in report.title and "72 mm" in report.title
+    assert report.kind == "flood" and report.source_type == "weather"
+
+
+def test_a_short_answer_is_a_failure():
+    with pytest.raises(ValueError):
+        rain.parse([rainfall(3)], [GULU, KASESE], NOW)
+
+
+def test_towns_to_watch_include_the_known_dangers():
+    towns = {town.name for town in rain.choose_towns()}
+    assert len(towns) <= rain.MAX_TOWNS
+    assert {"Bududa", "Kasese", "Kampala", "Nairobi"} <= towns
+
+
+# Storage, failure and the server
 
 class Unreliable(Collector):
     name = "unreliable"
@@ -26,35 +138,72 @@ class Unreliable(Collector):
     def fetch(self):
         if not self.working:
             raise ConnectionError("source is down")
-        return parse({"features": [feature("a", 30.0, 0.5)]})
+        now = datetime.now(timezone.utc)
+        return [Report("a", "Survey", "sensor", "earthquake", "M 4.5", 2.77, 32.30, now,
+                       trust="measured")]
 
 
-def test_a_failure_keeps_old_data_and_admits_it():
+def test_a_failure_keeps_old_data_and_admits_it(store):
     collector = Unreliable()
     assert collector.status() == "loading"
-    collector.refresh()
+    collector.refresh(store)
     assert collector.status() == "fresh"
 
     collector.working = False
-    assert len(collector.refresh()) == 1
+    collector.refresh(store)
     assert "source is down" in collector.last_error
+    assert len(store.since(datetime(2020, 1, 1, tzinfo=timezone.utc))) == 1
     assert collector.status(collector.last_success + timedelta(hours=2)) == "stale"
 
 
-def test_a_source_that_never_worked_has_no_data():
+def test_a_source_that_never_worked_has_no_data(store):
     collector = Unreliable()
     collector.working = False
-    collector.refresh()
+    collector.refresh(store)
     assert collector.status() == "no data"
 
 
-def test_the_server_returns_evidence_and_source_health(monkeypatch):
+def test_reports_survive_a_restart_and_are_forgotten_after_a_week(store):
+    old = Report("old", "A", "news", "fire", "x", 1, 30, NOW - timedelta(days=8))
+    new = Report("new", "A", "news", "fire", "x", 1, 30, NOW, summary="text")
+    store.save("news", [old, new], NOW)
+    reopened = Store(store.path)
+    assert reopened.since(NOW - timedelta(days=30)) == [new]
+    assert reopened.last_success("news") == NOW
+
+
+def test_a_source_can_correct_its_own_report(store):
+    first = Report("q", "Survey", "sensor", "earthquake", "M 4.5", 1, 30, NOW, trust="measured")
+    fixed = Report("q", "Survey", "sensor", "earthquake", "M 4.7", 1, 30, NOW, trust="reviewed")
+    store.save("earthquakes", [first], NOW)
+    store.save("earthquakes", [fixed], NOW)
+    assert store.since(NOW - timedelta(days=1)) == [fixed]
+
+
+def test_the_server_explains_an_event(store, monkeypatch):
     collector = Unreliable()
-    collector.refresh()
+    collector.refresh(store)
+    monkeypatch.setattr(main, "store", store)
     monkeypatch.setattr(main, "collectors", [collector])
-    body = TestClient(main.app).get("/events").json()
-    assert body["events"][0]["confidence"] == "low"
-    assert body["events"][0]["reasons"]
-    assert (body["events"][0]["latitude"], body["events"][0]["longitude"]) == (0.5, 30.0)
-    assert body["events"][0]["other_explanations"] == ["An explosion at a mine or quarry"]
+    monkeypatch.setattr(main, "_cache", {"key": None, "events": []})
+    body = TestClient(main.app).get("/api/events").json()
+    [event] = body["events"]
+    assert event["place"] == "Gulu, Uganda"
+    assert event["confidence"] == "medium"
+    assert event["other_explanations"] == ["An explosion at a mine or quarry"]
+    assert event["missing"] == ["No news reports, because proofmap does not collect them yet"]
     assert body["sources"][0]["status"] == "fresh"
+
+
+def test_common_heat_is_counted_around_a_news_story(store, monkeypatch):
+    now = datetime.now(timezone.utc) - timedelta(minutes=5)
+    heat = [Report(f"h{i}", "NASA satellite", "satellite", "fire", "Heat",
+                   2.77 + 0.1 * (i // 5 - 2), 32.30 + 0.1 * (i % 5 - 2), now) for i in range(25)]
+    story = Report("n", "Nile Post", "news", "fire", "Fire guts shops in Gulu", 2.77, 32.30, now)
+    store.save("fires", [*heat, story], now)
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "_cache", {"key": None, "events": []})
+    events = TestClient(main.app).get("/api/events").json()["events"]
+    event = next(e for e in events if any(r["id"] == "n" for r in e["independent_reports"]))
+    assert event["confidence"] == "low"
+    assert len(event["set_aside"]) == 1

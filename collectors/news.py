@@ -1,0 +1,168 @@
+"""Stories about fires, floods, earthquakes and landslides, from news feeds."""
+
+import html
+import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+
+from defusedxml import ElementTree
+
+from collectors.base import Collector, download
+from core.models import Report
+from core.places import countries_in, find_place
+
+MAX_AGE = timedelta(days=2)
+
+
+@dataclass(frozen=True)
+class Feed:
+    publisher: str
+    url: str
+    country: str | None = None  # assumed when a town's name fits two countries
+
+
+def _all_africa(country: str, code: str) -> Feed:
+    # AllAfrica republishes many newspapers, and names each one in the text.
+    return Feed("AllAfrica", f"https://allafrica.com/tools/headlines/rdf/{code}/headlines.rdf", country)
+
+
+FEEDS = [
+    Feed("The Independent", "https://www.independent.co.ug/feed/", "Uganda"),
+    Feed("Nile Post", "https://nilepost.co.ug/feed", "Uganda"),
+    Feed("Capital FM", "https://capitalfm.africa/news/feed/", "Kenya"),
+    _all_africa("Uganda", "uganda"),
+    _all_africa("Kenya", "kenya"),
+    _all_africa("Tanzania", "tanzania"),
+    _all_africa("Rwanda", "rwanda"),
+    _all_africa("Burundi", "burundi"),
+    _all_africa("South Sudan", "southsudan"),
+    _all_africa("Ethiopia", "ethiopia"),
+    _all_africa("Somalia", "somalia"),
+]
+
+# Read from top to bottom: "mudslide after floods" is filed as a landslide.
+KINDS = {
+    "landslide": r"\b(?:land|mud|rock)[- ]?slides?\b",
+    "earthquake": r"\b(?:earth)?quakes?\b|\btremors?\b",
+    "flood": r"\b(?:flash )?flood(?:s|ed|ing|waters?)?\b",
+    "fire": r"\bfires?\b|\bblazes?\b|\binfernos?\b|\bflames\b|\b(?:wild|bush)fires?\b",
+}
+# Phrases that use the same words for something else.
+NOT_REAL = re.compile(
+    r"under fire|cease[- ]?fires?|gun ?fire|cross ?fire|open(?:s|ed)? fire|fires? back|"
+    r"line of fire|play(?:s|ing)? with fire|fire shots?|"
+    r"\bfires? (?:\w+ ){0,3}(?:ministers?|coach|boss|staff|workers|officials?|chief|director|"
+    r"manager|commissioners?|cabinet|aides?)\b|"
+    r"\bfires? (?:at|on) (?:the )?(?:protest\w*|crowds?|demonstrators|civilians|suspects?|"
+    r"police|soldiers|troops|rebels|students|supporters)|return(?:s|ed)? fire|friendly fire|draws? fire|baptism of fire|on fire form|"
+    r"fuel(?:s|led)? the fire|on fire (?:as|with|again|in the)|fire brigades?|fire ?(?:drill|safety|exit|station|truck|engine|extinguisher)s?|"
+    r"in flames (?:over|as)|flames? of (?:love|war|hope)|old flames|olympic flame|"
+    r"flood(?:s|ed|ing)? (?:the )?(?:market|social|inbox|streets with|with (?!water|rain))|"
+    r"flood of (?!water)|\bflood (?:into|to|back)\b|\bquake[- ]hit|flood ?lights?|political (?:earthquake|tremors?|landslide)|"
+    r"landslide (?:victory|win|vote)|by a landslide|wins? (?:in )?(?:a )?landslide", re.IGNORECASE)
+# Stories that remember, plan or argue, so they are not about something new.
+NOT_NEW = re.compile(
+    r"\b(?:anniversary|years? (?:after|ago|later|on)|last year|commemorat\w+|remember(?:s|ing)|"
+    r"how|tips|insurance|budget|project|funds?|loan|audit|petition|court|compensat\w+|"
+    r"drainage plan|control plan|opinion|editorial|explainer)\b|\bin (?:19|20)\d\d\b", re.IGNORECASE)
+# Stories about something that has not happened, unless the title reports damage.
+NOT_YET = re.compile(
+    r"\b(?:preparedness|prevent(?:s|ion|ing)?|warn(?:s|ed|ing)?|risk|could|may|might|forecasts?|"
+    r"brace[sd]?|ahead of)\b", re.IGNORECASE)
+DAMAGE = re.compile(
+    r"\b(?:kill(?:s|ed)?|dead|die[sd]?|death toll|displace[sd]?|destroy(?:s|ed)?|gut(?:s|ted)?|"
+    r"raze[sd]?|ravage[sd]?|injure[sd]?|trapped|submerge[sd]?|swe(?:pt|eps?)|burnt|homeless|"
+    r"missing|stranded|cut off)\b", re.IGNORECASE)
+
+
+def kind_of(title: str) -> str | None:
+    """What the title says is happening now, or None."""
+    text = NOT_REAL.sub(" ", title)
+    if NOT_NEW.search(text) or (NOT_YET.search(text) and not DAMAGE.search(text)):
+        return None
+    return next((kind for kind, pattern in KINDS.items()
+                 if re.search(pattern, text, re.IGNORECASE)), None)
+
+
+def clean(text: str | None) -> str:
+    text = re.sub(r"<[^>]+>", " ", html.unescape(text or ""))
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int]:
+    """The reports in one feed, and how many stories had no clear place."""
+    root = ElementTree.fromstring(xml)
+    if root.tag != "rss":
+        raise ValueError("not a news feed")
+    reports, unplaced = [], 0
+    for item in root.iter("item"):
+        title, summary = clean(item.findtext("title")), clean(item.findtext("description"))
+        link = clean(item.findtext("link"))
+        try:
+            published = parsedate_to_datetime(item.findtext("pubDate") or "")
+        except ValueError:
+            continue
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        published = min(published.astimezone(timezone.utc), now)
+        if not title or not link or now - published > MAX_AGE:
+            continue
+
+        publisher, home = feed.publisher, feed.country
+        credit = re.match(r"\[([^\]]{2,60})\]\s*", summary)
+        if credit:  # such as "[Nile Post] Traders in ..."
+            publisher, summary = credit.group(1), summary[credit.end():]
+        prefix = re.match(r"([A-Z][A-Za-z ]{3,30}):\s+", title)
+        if prefix and len(countries_in(prefix.group(1))) == 1:  # such as "Uganda: ..."
+            [home] = countries_in(prefix.group(1))
+            title = title[prefix.end():]
+
+        kind = kind_of(title)
+        if kind is None:
+            continue
+        summary = summary[:600]
+        place = find_place(title, summary, home)
+        if place is None:
+            unplaced += 1
+            continue
+        reports.append(Report(
+            id=f"news:{link}", source=publisher, source_type="news", kind=kind, title=title,
+            latitude=place.latitude, longitude=place.longitude, observed_at=published,
+            url=link, summary=summary,
+        ))
+    return reports, unplaced
+
+
+class NewsCollector(Collector):
+    name = "news"
+    source_type = "news"
+    refresh_every = timedelta(minutes=15)
+
+    def fetch(self) -> list[Report]:
+        now = datetime.now(timezone.utc)
+
+        def read(feed: Feed):
+            try:
+                return parse(download(feed.url).content, feed, now)
+            except Exception as error:
+                return error
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(read, FEEDS))
+        failures = [f"{feed.publisher} ({feed.country}): {type(result).__name__}"
+                    for feed, result in zip(FEEDS, results) if isinstance(result, Exception)]
+        if len(failures) == len(FEEDS):
+            raise ConnectionError("no news feed could be read: " + "; ".join(failures))
+
+        good = [result for result in results if not isinstance(result, Exception)]
+        unplaced = sum(count for _, count in good)
+        notes = []
+        if failures:
+            notes.append(f"{len(failures)} of {len(FEEDS)} feeds failed: {'; '.join(failures)}")
+        if unplaced:
+            notes.append(f"{unplaced} relevant {'story' if unplaced == 1 else 'stories'} "
+                         "left off the map because the place was unclear")
+        self.note = ". ".join(notes) or None
+        return [report for reports, _ in good for report in reports]

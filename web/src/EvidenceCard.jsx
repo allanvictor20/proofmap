@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ago, headline, place, safeLink } from './words.js';
+import { ago, coordinates, headline, safeLink } from './words.js';
 
 function Points({ title, items }) {
   if (items.length === 0) return null;
@@ -24,6 +24,16 @@ function Report({ report }) {
   );
 }
 
+function NotCounted({ title, reports }) {
+  if (reports.length === 0) return null;
+  return (
+    <details>
+      <summary>Not counted: {title}</summary>
+      <ul>{reports.map((report) => <Report key={report.id} report={report} />)}</ul>
+    </details>
+  );
+}
+
 export default function EvidenceCard({ event, onClose }) {
   const title = useRef(null);
   useEffect(() => title.current.focus(), [event.id]);
@@ -33,7 +43,8 @@ export default function EvidenceCard({ event, onClose }) {
       <button type="button" className="back" onClick={onClose}>Back to all events</button>
       <h2 ref={title} tabIndex={-1}>{headline(event)}</h2>
       <p className="detail">
-        Last seen {ago(event.last_seen)}, at {place(event.latitude, event.longitude)}
+        {event.place && <>{event.place}<br /></>}
+        {coordinates(event.latitude, event.longitude)}, last seen {ago(event.last_seen)}
       </p>
       <p className="confidence">
         <span className={`meter ${event.confidence}`} aria-hidden="true" />
@@ -48,12 +59,8 @@ export default function EvidenceCard({ event, onClose }) {
         <h3>The evidence</h3>
         <ul>{event.independent_reports.map((report) => <Report key={report.id} report={report} />)}</ul>
       </section>
-      {event.copies.length > 0 && (
-        <details>
-          <summary>{event.copies.length} repeated or copied, not counted</summary>
-          <ul>{event.copies.slice(0, 50).map((report) => <Report key={report.id} report={report} />)}</ul>
-        </details>
-      )}
+      <NotCounted title={`${event.copy_count} repeated or copied`} reports={event.copies} />
+      <NotCounted title={`${event.set_aside.length} set aside, because it may be luck`} reports={event.set_aside} />
     </article>
   );
 }

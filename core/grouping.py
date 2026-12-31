@@ -1,35 +1,36 @@
 """Decide which reports may describe the same event."""
 
 from datetime import timedelta
-from math import asin, cos, degrees, floor, radians, sin, sqrt
+from math import degrees, floor
 
 from core.models import Event, Report
+from core.places import EARTH_RADIUS_KM, km_between
 
 # Starting guesses. Change them once there are real examples to check against.
-MAX_DISTANCE_KM = 25
 MAX_TIME_APART = timedelta(hours=24)
-EARTH_RADIUS_KM = 6371
+MAX_DISTANCE_KM = 25
+# Satellites are precise and heat is common, so matches with them must be closer.
+CLOSER_LIMITS = {
+    frozenset({"satellite"}): 5,
+    frozenset({"satellite", "news"}): 10,
+}
 
 
 def distance_km(a: Report, b: Report) -> float:
-    """Distance along the Earth's surface (the haversine formula)."""
-    lat_a, lat_b = radians(a.latitude), radians(b.latitude)
-    half_lat = (lat_b - lat_a) / 2
-    half_lon = radians(b.longitude - a.longitude) / 2
-    h = sin(half_lat) ** 2 + cos(lat_a) * cos(lat_b) * sin(half_lon) ** 2
-    return 2 * EARTH_RADIUS_KM * asin(sqrt(min(1.0, h)))
+    return km_between(a.latitude, a.longitude, b.latitude, b.longitude)
 
 
-def may_match(a: Report, b: Report) -> bool:
-    return (
-        a.kind == b.kind
-        and abs(a.observed_at - b.observed_at) <= MAX_TIME_APART
-        and distance_km(a, b) <= MAX_DISTANCE_KM
-    )
+def match_distance(a: Report, b: Report) -> float | None:
+    """How far apart two matching reports are, or None if they do not match."""
+    if a.kind != b.kind or abs(a.observed_at - b.observed_at) > MAX_TIME_APART:
+        return None
+    limit = CLOSER_LIMITS.get(frozenset({a.source_type, b.source_type}), MAX_DISTANCE_KM)
+    distance = distance_km(a, b)
+    return distance if distance <= limit else None
 
 
 def group_reports(reports: list[Report]) -> list[Event]:
-    """Put each report in the first event whose earliest report it matches.
+    """Put each report in the nearest event whose earliest report it matches.
 
     Comparing with the earliest report only stops an event from slowly
     spreading across the map, one nearby report at a time.
@@ -43,15 +44,17 @@ def group_reports(reports: list[Report]) -> list[Event]:
 
     for report in sorted(reports, key=lambda r: (r.observed_at, r.id)):
         band = floor(report.latitude / band_height)
-        nearby = sorted(
-            position
-            for number in (band - 1, band, band + 1)
-            for position in bands.get(number, [])
-        )
-        for position in nearby:
-            if may_match(events[position].reports[0], report):
-                events[position].reports.append(report)
-                break
+        nearest: tuple[float, int] | None = None
+        for number in (band - 1, band, band + 1):
+            for position in bands.get(number, []):
+                first = events[position].reports[0]
+                if abs(first.longitude - report.longitude) > 1:
+                    continue  # a quick check that avoids slow arithmetic
+                distance = match_distance(first, report)
+                if distance is not None and (nearest is None or (distance, position) < nearest):
+                    nearest = (distance, position)
+        if nearest:
+            events[nearest[1]].reports.append(report)
         else:
             bands.setdefault(band, []).append(len(events))
             events.append(Event(kind=report.kind, reports=[report]))

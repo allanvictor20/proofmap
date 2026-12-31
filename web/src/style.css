@@ -7,6 +7,7 @@
   --fire: #b5301a;
   --earthquake: #35459c;
   --flood: #0f6d7a;
+  --landslide: #74501f;
   --warning: #7a4d00;
   --mark: var(--ink);
 }
@@ -40,6 +41,7 @@ h3 { font-size: 1rem; margin-bottom: 0.25rem; }
 .fire { --mark: var(--fire); }
 .earthquake { --mark: var(--earthquake); }
 .flood { --mark: var(--flood); }
+.landslide { --mark: var(--landslide); }
 
 /* The more certain, the more solid. The map uses the same marks. */
 .mark {
@@ -56,6 +58,16 @@ h3 { font-size: 1rem; margin-bottom: 0.25rem; }
 .sources li { padding: 0.25rem 0; }
 .sources strong { text-transform: capitalize; }
 .sources .stale, .sources .no-data { color: var(--warning); }
+
+fieldset {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem;
+  margin: 1.5rem 0 0; padding: 0; border: 0;
+}
+legend { padding: 0; font-size: 1.125rem; font-weight: 700; }
+fieldset label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; }
+fieldset .wide { grid-column: 1 / -1; }
+input[type='checkbox'] { width: 1.125rem; height: 1.125rem; accent-color: var(--mark); }
+select { font: inherit; color: inherit; padding: 0.25rem 0.5rem; background: #fff; border: 1px solid var(--quiet); }
 
 .events { margin-top: 0.5rem; }
 .events li { border-top: 1px solid var(--line); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, headline, place, safeLink, sourceMessage } from './words.js';
+import { ago, bySureness, choose, headline, isFaint, safeLink, sourceMessage, where } from './words.js';
 
 const now = new Date('2027-01-01T12:00:00Z');
 
@@ -16,12 +16,32 @@ describe('words', () => {
   });
 
   it('names both sides of the equator', () => {
-    expect(place(0.35, 32.58)).toBe('0.35° north, 32.58° east');
-    expect(place(-0.61, 30.65)).toBe('0.61° south, 30.65° east');
+    const at = (latitude, longitude) => where({ place: null, latitude, longitude });
+    expect(at(0.35, 32.58)).toBe('0.35° north, 32.58° east');
+    expect(at(-0.61, 30.65)).toBe('0.61° south, 30.65° east');
+    expect(where({ place: 'Gulu, Uganda' })).toBe('Gulu, Uganda');
   });
 
   it('never presents missing data as calm', () => {
     expect(sourceMessage({ status: 'no data' }, now)).toContain('does not mean nothing happened');
+  });
+
+  it('puts the surest events first and can filter them', () => {
+    const event = (id, kind, confidence, is_old = false) => ({ id, kind, confidence, is_old, last_seen: now });
+    const events = [
+      event('a', 'fire', 'low'), event('b', 'fire', 'high', true),
+      event('c', 'flood', 'medium'), event('d', 'earthquake', 'high'),
+    ];
+    const ids = (list) => list.map((item) => item.id).join('');
+    expect(ids([...events].sort(bySureness))).toBe('dcab');
+    expect(ids(choose(events, ['fire'], 'low'))).toBe('cd');
+    expect(ids(choose(events, [], 'medium'))).toBe('bcd');
+  });
+
+  it('quietens heat that only a satellite saw', () => {
+    const event = (...types) => ({ confidence: 'low', independent_reports: types.map((source_type) => ({ source_type })) });
+    expect(isFaint(event('satellite'))).toBe(true);
+    expect(isFaint(event('news'))).toBe(false);
   });
 
   it('refuses links that are not web addresses', () => {

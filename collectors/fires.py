@@ -9,9 +9,7 @@ import io
 from datetime import datetime, timedelta, timezone
 from math import floor
 
-import httpx
-
-from collectors.base import Collector
+from collectors.base import Collector, download
 from collectors.region import in_east_africa
 from core.models import Report
 
@@ -63,7 +61,7 @@ def parse(text: str) -> list[Report]:
         count = len(detections)
         reports.append(Report(
             id=f"nasa-viirs:{seen:%Y%m%dT%H%M}:{row_number}:{column_number}",
-            source="nasa-viirs",
+            source="NASA satellite",
             source_type="satellite",
             kind="fire",
             title=f"Strong heat seen from space ({count} detection{'s' if count > 1 else ''}, "
@@ -83,6 +81,4 @@ class FireCollector(Collector):
     stale_after = timedelta(hours=2)
 
     def fetch(self) -> list[Report]:
-        response = httpx.get(URL, timeout=60)
-        response.raise_for_status()
-        return parse(response.text)
+        return parse(download(URL, timeout=120).text)

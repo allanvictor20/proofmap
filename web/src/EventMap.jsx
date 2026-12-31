@@ -1,8 +1,8 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
-import { FILL, headline } from './words.js';
+import { FILL, headline, isFaint, where } from './words.js';
 
-const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a' };
+const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a', landslide: '#74501f' };
 
 export default function EventMap({ events, region, selectedId, onSelect }) {
   const box = useRef(null);
@@ -35,16 +35,18 @@ export default function EventMap({ events, region, selectedId, onSelect }) {
 
   useEffect(() => {
     marks.current.clearLayers();
-    for (const event of events) {
+    // Draw the surest last, so they sit on top of a crowd of weak ones.
+    for (const event of [...events].reverse()) {
       const selected = event.id === selectedId;
+      const faint = isFaint(event) && !selected;
       const mark = L.circleMarker([event.latitude, event.longitude], {
-        radius: selected ? 13 : 8,
+        radius: selected ? 13 : faint ? 3 : 8,
         color: COLOURS[event.kind] ?? '#1b2e2b',
-        weight: selected ? 5 : 2.5,
-        opacity: event.is_old ? 0.45 : 1,
+        weight: selected ? 5 : faint ? 1 : 2.5,
+        opacity: event.is_old ? 0.45 : faint ? 0.7 : 1,
         fillOpacity: FILL[event.confidence] * (event.is_old ? 0.45 : 1),
       });
-      mark.bindTooltip(headline(event)).on('click', () => onSelect(event.id));
+      mark.bindTooltip(document.createTextNode(`${headline(event)}, ${where(event)}`)).on('click', () => onSelect(event.id));
       mark.addTo(marks.current);
       if (selected) mark.bringToFront();
     }

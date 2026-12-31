@@ -4,30 +4,58 @@
 
 Never show a claim without its evidence, its age and its weaknesses.
 
-## Decisions so far
+## How a report becomes an event
 
-1. **Reports are never edited.** Events are worked out from them, so the
-   grouping rules can change without losing evidence.
-2. **Copies are not evidence.** Two news titles that share at least 60% of
-   their words count as one source.
-3. **Silence is not safety.** Every source is "fresh", "stale" or "no data".
-4. **Uncertain events look uncertain.** Marks go from hollow to solid as
-   confidence rises.
-5. **Events, not people.** proofmap does not track individuals.
+1. **Collect.** Each collector turns one source into reports.
+2. **Store.** Reports are kept for a week in a small database.
+3. **Group.** Reports of the same kind, close in place and time, become an event.
+4. **Judge.** Copies are removed, then independent sources are counted.
+5. **Explain.** The card lists reasons, other explanations and gaps.
+
+## How confidence is decided
+
+| Confidence | When |
+|---|---|
+| Low | One independent source |
+| Medium | Two independent sources, or an official automatic measurement |
+| High | Three independent sources of at least two types, or an official measurement checked by a specialist |
+
+## Decisions
+
+1. **Only a source can correct its own report.** Events are worked out from
+   reports, so the rules can change without losing evidence.
+2. **Copies are not evidence.** Stories count once if they share a publisher, a
+   news agency, 60% of their title words, or 30% of their phrases.
+3. **Luck is not evidence.** Heat is common in the burning season. If many hot
+   spots surround a town, a satellite match with a story there is set aside.
+4. **No guessing about places.** If a town's name fits two countries, or looks
+   like an ordinary word, the story is left off the map and counted on the page.
+5. **Silence is not safety.** Each source is "fresh", "stale" or "no data".
+6. **Uncertain events look uncertain.** Marks go from hollow to solid.
+7. **Events, not people.** proofmap does not track individuals.
+
+## Considered and left out
+
+- **The Global Disaster Alert and Coordination System.** Its flood positions can
+  cover a whole region, and its alerts build on sources we already use, so
+  counting it could count the same evidence twice.
 
 ## Known limits
 
-- Copy detection compares titles only. It misses reworded copies.
-- The limits of 25 km, 24 hours and 60% are guesses that need real examples.
-- Satellite heat is not always fire. Volcanoes and factories also appear.
-- Farm fires less than 25 km apart are joined into one event.
-- Reports live in memory and are lost when the server stops.
+- The limits (5, 10 and 25 km, 24 hours, 50 mm, 60%, 30%, 15%) are guesses that
+  need real examples.
+- News is read by word rules, in English only. Swahili, Luganda, French, Amharic
+  and Somali stories are missed.
+- News is placed at the centre of a town. Neighbourhoods and rivers are unknown.
+- Stories that name only a country or region are left off the map.
+- Heavy rain comes from a weather model, not from measurements.
+- One satellite is used. It passes only a few times a day and cannot see through
+  thick cloud.
 - Other explanations come from a fixed list for each kind of event.
-- Without a news collector, even a confirmed earthquake stays at low confidence.
-- The map pictures come from OpenStreetMap's shared server, which is meant for
-  light use. A public launch needs a proper map provider.
 
-## Next steps
+## Before a public launch
 
-1. A news collector.
-2. A database for reports.
+- Use a proper map provider. OpenStreetMap's shared server is for light use.
+- Check the terms of each news feed. Open-Meteo is free only for non-commercial
+  use.
+- Choose a licence for this code.

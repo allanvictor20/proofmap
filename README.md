@@ -3,38 +3,51 @@
 A live map of East Africa that shows the evidence behind every event.
 
 Most dashboards show a dot and expect you to trust it. proofmap answers the
-next question: **how do you know?**
+next question: **how do you know?** Choose any event to see who reported it, how
+sure we are and why, what else it could be, and what is missing.
 
-## Status
+## What it watches
 
-Early. proofmap collects earthquakes and satellite fire detections, groups
-them, and shows each event on a map with its evidence. The news collector is not
-built, so no event can rise above low confidence yet.
+| Source | Shows | How often |
+|---|---|---|
+| United States Geological Survey | Earthquakes | 5 minutes |
+| NASA satellite | Strong heat, which may be fire | 30 minutes |
+| Open-Meteo weather model | Very heavy rain at 100 towns, a clue for floods | 3 hours |
+| 11 news feeds | Stories about fires, floods, landslides and earthquakes | 15 minutes |
+
+No keys or accounts are needed.
 
 ## Run it
 
-You need Python 3.10 or newer.
+You need Python 3.10 or newer, and Node.js 22.12 or newer.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn api.main:app --reload
+python run.py
 ```
 
-Leave that running. In a second terminal, start the map (you need Node.js 22.12
-or newer):
+Open http://localhost:8000. The first start takes longer, because it builds the
+map and downloads a large fire file.
+
+To check that every live source works:
 
 ```bash
-cd web
-npm install
-npm run dev
+python -m tools.check_sources
 ```
 
-Open http://localhost:5173. The first fire download is large and can take a
-minute. To see the raw data, open http://localhost:8000/events.
+## Change it
 
-## Test it
+For instant updates while you edit the map, run these in two terminals, then
+open http://localhost:5173:
+
+```bash
+uvicorn api.main:app --reload
+cd web && npm install && npm run dev
+```
+
+Run the tests before you commit:
 
 ```bash
 pytest
@@ -46,7 +59,14 @@ cd web && npm test
 | Folder | What it holds |
 |---|---|
 | `collectors/` | One file per source |
-| `core/` | Grouping, confidence and explanation rules |
+| `core/` | Places, storage, grouping, confidence and explanations |
 | `api/` | The server |
 | `web/` | The map and evidence card |
+| `data/` | The list of towns, and your local database |
+| `tools/` | The source check, and the script that builds the list of towns |
 | `docs/` | [Design notes](docs/design.md) and [credits](docs/credits.md) |
+
+## Please note
+
+proofmap is an experiment. **Do not use it for emergencies.** It can be late,
+incomplete or wrong. Follow your local authorities.

@@ -5,3 +5,6 @@ __pycache__/
 node_modules/
 dist/
 .env
+
+# The local database
+data/*.db*

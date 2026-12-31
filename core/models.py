@@ -1,4 +1,4 @@
-"""The two things proofmap stores: reports, and the events they describe."""
+"""The two things proofmap works with: reports, and the events they describe."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -6,17 +6,22 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class Report:
-    """One item from one source. A report is never edited after it is saved."""
+    """One item from one source. Only its own source can correct it."""
 
     id: str
-    source: str  # who published it, such as "usgs"
-    source_type: str  # "sensor", "satellite" or "news"
-    kind: str  # "earthquake", "fire" or "flood"
+    source: str  # who first published it, such as "Nile Post"
+    source_type: str  # "sensor", "satellite", "weather" or "news"
+    kind: str  # "earthquake", "fire", "flood" or "landslide"
     title: str
     latitude: float
     longitude: float
     observed_at: datetime  # always with a time zone
     url: str = ""
+    summary: str = ""
+    # "reported": somebody says so.
+    # "measured": an official instrument network recorded it.
+    # "reviewed": a specialist then checked the measurement.
+    trust: str = "reported"
 
 
 @dataclass
@@ -29,3 +34,7 @@ class Event:
     @property
     def last_seen(self) -> datetime:
         return max(report.observed_at for report in self.reports)
+
+    @property
+    def types(self) -> set[str]:
+        return {report.source_type for report in self.reports}

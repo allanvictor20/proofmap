@@ -1,6 +1,6 @@
 // Turns data into the words and marks people see.
 
-const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood' };
+const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood', landslide: 'landslide' };
 const CERTAINTY = { low: 'Possible', medium: 'Likely', high: 'Well-supported' };
 
 export function headline(event) {
@@ -16,7 +16,11 @@ export function ago(time, now = new Date()) {
   return `${Math.round(hours / 24)} days ago`;
 }
 
-export function place(latitude, longitude) {
+export function where(event) {
+  return event.place ?? coordinates(event.latitude, event.longitude);
+}
+
+export function coordinates(latitude, longitude) {
   const northSouth = latitude >= 0 ? 'north' : 'south';
   const eastWest = longitude >= 0 ? 'east' : 'west';
   return `${Math.abs(latitude).toFixed(2)}° ${northSouth}, ${Math.abs(longitude).toFixed(2)}° ${eastWest}`;
@@ -34,6 +38,26 @@ export function sourceMessage(source, now = new Date()) {
     default:
       return 'no data, so an empty map does not mean nothing happened';
   }
+}
+
+// The surest events first, then the newest, with faded events at the end.
+const RANK = { low: 0, medium: 1, high: 2 };
+export function bySureness(a, b) {
+  return a.is_old - b.is_old
+    || RANK[b.confidence] - RANK[a.confidence]
+    || new Date(b.last_seen) - new Date(a.last_seen);
+}
+
+// "hidden" lists the kinds switched off. "atLeast" is the lowest confidence shown.
+export function choose(events, hidden, atLeast) {
+  return events.filter((event) => !hidden.includes(event.kind) && RANK[event.confidence] >= RANK[atLeast]);
+}
+
+// Heat that only a satellite has seen. There can be thousands of these, so they
+// are drawn small, and never drown out better-supported events.
+export function isFaint(event) {
+  return event.confidence === 'low'
+    && event.independent_reports.every((report) => report.source_type === 'satellite');
 }
 
 // The more certain the event, the more solid its mark.

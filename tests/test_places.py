@@ -35,4 +35,5 @@ def test_south_sudan_is_not_sudan():
 def test_points_are_described_by_a_known_town():
     assert describe_point(2.77, 32.30) == "Gulu, Uganda"
     assert "km from" in describe_point(2.95, 32.30)
+    assert describe_point(1.01, 34.33) == "Bududa, Uganda"  # small, but exactly there
     assert describe_point(-11.9, 51.9) is None  # open sea

@@ -127,3 +127,16 @@ def test_not_found_is_different_from_not_looked_for():
     event = only_event(SATELLITE)
     assert missing_evidence(event, {"satellite", "news"}) == ["No news reports found"]
     assert "does not collect them yet" in missing_evidence(event, {"satellite"})[0]
+
+
+def test_heavy_rain_supports_a_landslide_but_never_creates_one():
+    rain = report("22", "Model", "weather", "Very heavy rain", 300, kind="flood")
+    slide = report("23", "Paper A", "news", "Mudslide kills six", kind="landslide")
+    assert [event.kind for event in group_reports([rain])] == ["flood"]
+
+    events = {event.kind: event for event in group_reports([rain, slide])}
+    assert events["landslide"].reports == [slide, rain]
+    assert assess(events["landslide"], SOON).confidence == "medium"
+    # Later rain is a clue, not a new sighting of the landslide.
+    assert events["landslide"].last_seen == slide.observed_at
+    assert events["flood"].reports == [rain]

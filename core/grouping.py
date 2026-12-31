@@ -58,4 +58,24 @@ def group_reports(reports: list[Report]) -> list[Event]:
         else:
             bands.setdefault(band, []).append(len(events))
             events.append(Event(kind=report.kind, reports=[report]))
+    add_clues(events, reports)
     return events
+
+
+def add_clues(events: list[Event], reports: list[Report]) -> None:
+    """Heavy rain helps to explain a landslide, although it is not one.
+
+    So rain joins a landslide that somebody has reported, but never creates one.
+    """
+    rain = [r for r in reports if r.source_type == "weather" and r.kind == "flood"]
+    for event in events:
+        if event.kind != "landslide":
+            continue
+        first = event.reports[0]
+        nearby = [
+            clue for clue in rain
+            if distance_km(first, clue) <= MAX_DISTANCE_KM
+            and abs(first.observed_at - clue.observed_at) <= MAX_TIME_APART
+        ]
+        if nearby:
+            event.reports.append(min(nearby, key=lambda c: abs(c.observed_at - first.observed_at)))

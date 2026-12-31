@@ -1,4 +1,4 @@
-"""Stories about fires, floods, earthquakes and landslides, from news feeds."""
+"""Stories about fires, floods, storms, earthquakes and landslides, from news feeds."""
 
 import html
 import re
@@ -47,6 +47,9 @@ KINDS = {
     "landslide": r"\b(?:land|mud|rock)[- ]?slides?\b",
     "earthquake": r"\b(?:earth)?quakes?\b|\btremors?\b",
     "flood": r"\b(?:flash )?flood(?:s|ed|ing|waters?)?\b",
+    "storm": r"\b(?:hail|thunder|wind|rain|dust|sand)[- ]?storms?\b|\bcyclones?\b|\bstrong winds?\b|"
+             r"\blightning (?:kill|strike|struck|hit|injure)\w*|\bstruck by lightning\b|"
+             r"\bstorms? (?:hit|destroy|kill|leave|rip|blow|displace|damage|batter|ravage|sweep)\w*",
     "fire": r"\bfires?\b|\bblazes?\b|\binfernos?\b|\bflames\b|\b(?:wild|bush)fires?\b",
 }
 # Phrases that use the same words for something else.
@@ -91,16 +94,25 @@ def clean(text: str | None) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int, int]:
-    """The reports in one feed, how many stories had no clear place, and how many
-    recent stories were read in all."""
+@dataclass(frozen=True)
+class Story:
+    title: str
+    summary: str
+    link: str
+    publisher: str
+    country: str | None
+    published: datetime
+
+
+def read_stories(xml: bytes, feed: Feed, now: datetime) -> list[Story]:
+    """Every recent story in one feed, whatever it is about."""
     root = ElementTree.fromstring(xml)
     if root.tag != "rss":
         raise ValueError("not a news feed")
-    reports, unplaced, recent = [], 0, 0
     items = list(root.iter("item"))
     if not items:
         raise ValueError("the feed has no stories")
+    stories = []
     for item in items:
         title, summary = clean(item.findtext("title")), clean(item.findtext("description"))
         link = clean(item.findtext("link"))
@@ -113,31 +125,38 @@ def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int, int
         published = min(published.astimezone(timezone.utc), now)
         if not title or not link or now - published > MAX_AGE:
             continue
-        recent += 1
 
-        publisher, home = feed.publisher, feed.country
+        publisher, country = feed.publisher, feed.country
         credit = re.match(r"\[([^\]]{2,60})\]\s*", summary)
         if credit:  # such as "[Nile Post] Traders in ..."
             publisher, summary = credit.group(1), summary[credit.end():]
         prefix = re.match(r"([A-Z][A-Za-z ]{3,30}):\s+", title)
         if prefix and len(countries_in(prefix.group(1))) == 1:  # such as "Uganda: ..."
-            [home] = countries_in(prefix.group(1))
+            [country] = countries_in(prefix.group(1))
             title = title[prefix.end():]
+        stories.append(Story(title, summary[:600], link, publisher, country, published))
+    return stories
 
-        kind = kind_of(title)
+
+def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int, int]:
+    """The reports in one feed, how many stories had no clear place, and how many
+    recent stories were read in all."""
+    stories = read_stories(xml, feed, now)
+    reports, unplaced = [], 0
+    for story in stories:
+        kind = kind_of(story.title)
         if kind is None:
             continue
-        summary = summary[:600]
-        place = find_place(title, summary, home)
+        place = find_place(story.title, story.summary, story.country)
         if place is None:
             unplaced += 1
             continue
         reports.append(Report(
-            id=f"news:{link}", source=publisher, source_type="news", kind=kind, title=title,
-            latitude=place.latitude, longitude=place.longitude, observed_at=published,
-            url=link, summary=summary,
+            id=f"news:{story.link}", source=story.publisher, source_type="news", kind=kind,
+            title=story.title, latitude=place.latitude, longitude=place.longitude,
+            observed_at=story.published, url=story.link, summary=story.summary,
         ))
-    return reports, unplaced, recent
+    return reports, unplaced, len(stories)
 
 
 class NewsCollector(Collector):

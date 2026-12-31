@@ -38,5 +38,14 @@
   {"title": "How one hospital is responding to devastating floods", "kind": null},
   {"title": "School fire: police arrest two students in Kitale", "kind": "fire"},
   {"title": "Nile bursts banks, floods Bor homes", "kind": "flood"},
-  {"title": "Fire brigade battles warehouse blaze in Mombasa", "kind": "fire"}
+  {"title": "Fire brigade battles warehouse blaze in Mombasa", "kind": "fire"},
+  {"title": "Hailstorm destroys banana plantations in Isingiro", "kind": "storm"},
+  {"title": "Lightning kills four pupils in Arua", "kind": "storm"},
+  {"title": "Strong winds blow off school roofs in Lira City", "kind": "storm"},
+  {"title": "Storm leaves hundreds homeless in Kisoro", "kind": "storm"},
+  {"title": "Heavy rainstorm floods Kampala streets", "kind": "flood"},
+  {"title": "Protesters storm parliament in Nairobi", "kind": null},
+  {"title": "Minister storms out of meeting", "kind": null},
+  {"title": "Political storm brews over budget vote", "kind": null},
+  {"title": "New singer takes Kampala by storm", "kind": null}
 ]

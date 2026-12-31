@@ -8,6 +8,7 @@
   --earthquake: #35459c;
   --flood: #0f6d7a;
   --landslide: #74501f;
+  --storm: #8a2f74;
   --warning: #7a4d00;
   --mark: var(--ink);
 }
@@ -42,6 +43,7 @@ h3 { font-size: 1rem; margin-bottom: 0.25rem; }
 .earthquake { --mark: var(--earthquake); }
 .flood { --mark: var(--flood); }
 .landslide { --mark: var(--landslide); }
+.storm { --mark: var(--storm); }
 
 /* The more certain, the more solid. The map uses the same marks. */
 .mark {
@@ -55,7 +57,9 @@ h3 { font-size: 1rem; margin-bottom: 0.25rem; }
 .key { display: flex; gap: 1rem; margin-top: 1rem; font-size: 0.875rem; }
 .key li { display: flex; align-items: center; gap: 0.375rem; }
 
-.sources li { padding: 0.25rem 0; }
+.sources li { padding: 0.125rem 0; }
+.panel .sources + details { margin-top: 0.25rem; }
+summary { cursor: pointer; padding: 0.25rem 0; }
 .sources strong { text-transform: capitalize; }
 .sources .stale, .sources .no-data { color: var(--warning); }
 
@@ -81,7 +85,6 @@ select { font: inherit; color: inherit; padding: 0.25rem 0.5rem; background: #ff
 .card h2 { margin-top: 1.25rem; font-size: 2rem; line-height: 1.15; color: var(--mark); }
 .card ul { padding-left: 1.25rem; list-style: disc; }
 .card li + li { margin-top: 0.375rem; }
-.card summary { cursor: pointer; padding: 0.375rem 0; }
 .back { min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid var(--quiet); }
 .back:hover { background: #fff; }
 

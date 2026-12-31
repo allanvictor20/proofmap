@@ -6,11 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import main
-from collectors import earthquakes, news, rain
+from collectors import earthquakes, news, weather
 from collectors.base import Collector
-from core.models import Report
+from core.models import Event, Report
 from core.places import Place
 from core.store import Store
+from tools import review_news
 
 NOW = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc)
 HEADLINES = json.loads((Path(__file__).parent / "headlines.json").read_text())
@@ -118,34 +119,64 @@ def test_feeds_with_only_old_stories_are_a_failure(monkeypatch):
         news.NewsCollector().fetch()
 
 
-# Rain
+# Weather
 
 GULU = Place("Gulu", "Uganda", 2.77, 32.30, 100_000)
 KASESE = Place("Kasese", "Uganda", 0.18, 30.08, 100_000)
 
 
-def rainfall(mm_each_hour):
+def hours(rain=0.0, gust=20.0):
     times = [NOW - timedelta(hours=36) + timedelta(hours=h) for h in range(48)]
     return {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in times],
-                       "precipitation": [mm_each_hour] * 47 + [None]}}
+                       "precipitation": [rain] * 47 + [None],
+                       "wind_gusts_10m": [gust] * 47 + [None]}}
 
 
 def test_only_the_last_24_hours_of_heavy_rain_count():
-    [report], wettest = rain.parse([rainfall(3), rainfall(1)], [GULU, KASESE], NOW)
-    assert "Gulu with 72 mm" in wettest
+    [report], extremes = weather.parse([hours(rain=3), hours(rain=1)], [GULU, KASESE], NOW)
+    assert "Wettest: Gulu, 72 mm" in extremes
     assert "Gulu" in report.title and "72 mm" in report.title
     assert report.kind == "flood" and report.source_type == "weather"
 
 
-def test_a_short_answer_is_a_failure():
+def test_strong_wind_is_a_storm():
+    [report], extremes = weather.parse([hours(), hours(gust=88)], [GULU, KASESE], NOW)
+    assert (report.kind, "88 km/h" in report.title) == ("storm", True)
+    assert "Windiest: Kasese, 88 km/h" in extremes
+
+
+def test_missing_weather_is_a_failure():
     with pytest.raises(ValueError):
-        rain.parse([rainfall(3)], [GULU, KASESE], NOW)
+        weather.parse([hours()], [GULU, KASESE], NOW)
+    unknown = hours()
+    unknown["hourly"]["wind_gusts_10m"] = [None] * 48
+    with pytest.raises(ValueError, match="wind_gusts_10m"):
+        weather.parse([unknown], [GULU], NOW)
 
 
 def test_towns_to_watch_include_the_known_dangers():
-    towns = {town.name for town in rain.choose_towns()}
-    assert len(towns) <= rain.MAX_TOWNS
+    towns = {town.name for town in weather.choose_towns()}
+    assert len(towns) <= weather.MAX_TOWNS
     assert {"Bududa", "Kasese", "Kampala", "Nairobi"} <= towns
+
+
+# The news review tool
+
+def test_the_review_explains_each_headline(monkeypatch, capsys):
+    now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+    class Answer:
+        content = feed_xml(("Fire guts shops in Gulu", now, ""), ("Fire destroys store", now, ""),
+                           ("Minister under fire", now, ""), ("Budget passed", now, ""))
+
+    monkeypatch.setattr(review_news, "FEEDS", [ALL_AFRICA])
+    monkeypatch.setattr(review_news, "download", lambda url: Answer())
+    review_news.main()
+    printed = capsys.readouterr().out
+    assert "ON THE MAP   fire, Gulu" in printed
+    assert "NO PLACE     fire" in printed
+    assert "TURNED DOWN\n    Minister under fire" in printed
+    assert "Budget" not in printed
 
 
 # Storage, failure and the server
@@ -227,3 +258,26 @@ def test_common_heat_is_counted_around_a_news_story(store, monkeypatch):
     event = next(e for e in events if any(r["id"] == "n" for r in e["independent_reports"]))
     assert event["confidence"] == "low"
     assert len(event["set_aside"]) == 1
+
+
+def test_two_satellites_seeing_one_spot_count_it_once():
+    at = NOW
+    def heat(id, longitude):
+        return Report(id, "NASA satellite", "satellite", "fire", "Heat", 2.77, longitude, at)
+    story = Report("n", "Nile Post", "news", "fire", "Fire in Gulu", 2.77, 32.30, at)
+    match, elsewhere, again = heat("a", 32.301), heat("b", 32.501), heat("c", 32.502)
+    event = Event("fire", [match, story])
+    assert main.other_heat_near(event, [match, story, elsewhere, again]) == 1
+
+
+def test_a_landslide_is_shown_where_it_happened_not_where_it_rained(store, monkeypatch):
+    now = datetime.now(timezone.utc) - timedelta(minutes=5)
+    rain = Report("r", "Model", "weather", "flood", "Very heavy rain at Mbale", 1.08, 34.18,
+                  now - timedelta(hours=6))
+    slide = Report("s", "Nile Post", "news", "landslide", "Mudslide in Bududa", 1.01, 34.33, now)
+    store.save("weather", [rain, slide], now)
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "_cache", {"key": None, "events": []})
+    events = TestClient(main.app).get("/api/events").json()["events"]
+    event = next(e for e in events if e["kind"] == "landslide")
+    assert (event["latitude"], event["confidence"]) == (1.01, "medium")

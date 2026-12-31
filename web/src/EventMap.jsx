@@ -2,7 +2,7 @@ import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 import { FILL, headline, isFaint, where } from './words.js';
 
-const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a', landslide: '#74501f' };
+const COLOURS = { fire: '#b5301a', earthquake: '#35459c', flood: '#0f6d7a', landslide: '#74501f', storm: '#8a2f74' };
 
 export default function EventMap({ events, region, selectedId, onSelect }) {
   const box = useRef(null);

@@ -4,7 +4,7 @@ import EvidenceCard from './EvidenceCard.jsx';
 import { ago, bySureness, choose, headline, sourceMessage, where } from './words.js';
 
 const LISTED = 50;
-const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['earthquake', 'Earthquakes']];
+const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['storm', 'Storms'], ['earthquake', 'Earthquakes']];
 const EMPTY = { events: [], sources: [], region: null };
 
 export default function App() {
@@ -80,11 +80,21 @@ export default function App() {
                 {data.sources.map((source) => (
                   <li key={source.name} className={source.status.replace(' ', '-')}>
                     <strong>{source.name}</strong> {sourceMessage(source)}
-                    {source.looked_at && <span className="detail">Looked at {source.looked_at}</span>}
-                    {source.note && <span className="detail">{source.note}</span>}
                   </li>
                 ))}
               </ul>
+              {data.sources.some((source) => source.looked_at || source.note) && (
+                <details>
+                  <summary>What each source looked at</summary>
+                  <ul className="sources">
+                    {data.sources.map((source) => (
+                      <li key={source.name} className="detail">
+                        <strong>{source.name}</strong> {source.looked_at ?? 'nothing yet'}. {source.note}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </section>
             <fieldset>
               <legend>Show</legend>

@@ -4,18 +4,20 @@ import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
+from math import floor
 from pathlib import Path
 from threading import Event as Signal, Lock, Thread
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from collectors.base import Collector
 from collectors.earthquakes import EarthquakeCollector
 from collectors.fires import FireCollector
 from collectors.news import NewsCollector
-from collectors.rain import RainCollector
 from collectors.region import EAST, NORTH, SOUTH, WEST
+from collectors.weather import WeatherCollector
 from core.confidence import assess
 from core.explanations import missing_evidence, other_explanations
 from core.grouping import group_reports
@@ -30,7 +32,7 @@ MAX_COPIES_SENT = 20
 
 store = Store(os.environ.get("PROOFMAP_DB", ROOT / "data" / "proofmap.db"))
 collectors: list[Collector] = [
-    EarthquakeCollector(), FireCollector(), RainCollector(), NewsCollector(),
+    EarthquakeCollector(), FireCollector(), WeatherCollector(), NewsCollector(),
 ]
 
 
@@ -55,27 +57,37 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="proofmap", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000)  # saves mobile data
 
 
 def other_heat_near(event: Event, reports: list[Report]) -> int:
-    """How much unrelated heat was seen near this event at about that time."""
+    """How many other hot spots were seen near this event at about that time.
+
+    Two satellites, or two passes, that see one spot must count it once. So this
+    counts squares of about 2 km, not detections.
+    """
     if not {"news", "satellite"} <= event.types:
         return 0
     news = next(r for r in event.reports if r.source_type == "news")
-    mine = {report.id for report in event.reports}
-    return sum(
-        report.source_type == "satellite"
-        and report.id not in mine
+
+    def square(report: Report) -> tuple[int, int]:
+        return floor(report.latitude / 0.02), floor(report.longitude / 0.02)
+
+    mine = {square(r) for r in event.reports if r.source_type == "satellite"}
+    others = {
+        square(report)
+        for report in reports
+        if report.source_type == "satellite"
         and abs(report.observed_at - news.observed_at) <= timedelta(hours=24)
         and km_between(report.latitude, report.longitude, news.latitude, news.longitude) <= 50
-        for report in reports
-    )
+    }
+    return len(others - mine)
 
 
 def describe(event: Event, reports: list[Report], collected: set[str], now: datetime) -> dict:
     assessment = assess(event, now, other_heat_near(event, reports))
-    # Not the first report of all, which may be heat that we set aside.
-    first = assessment.independent_reports[0]
+    # Not simply the first report, which may be heat we set aside, or only a clue.
+    first = next(r for r in assessment.independent_reports if r.kind == event.kind)
     details = asdict(assessment)
     details["copy_count"] = len(assessment.copies)
     details["copies"] = details["copies"][:MAX_COPIES_SENT]

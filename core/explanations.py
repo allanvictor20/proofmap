@@ -11,6 +11,7 @@ OTHER_CAUSES = {
         "A volcano",
     ],
     "earthquake": ["An explosion at a mine or quarry"],
+    "storm": ["Wind that did no damage", "An error in the weather model"],
     "flood": ["Heavy rain that drained away without flooding", "An error in the weather model"],
 }
 # What else could be true when only news has reported it.
@@ -21,7 +22,8 @@ HELPFUL_SOURCES = {
     "fire": {"satellite": "satellite detections of heat", "news": "news reports"},
     "earthquake": {"sensor": "sensor readings", "news": "news reports"},
     "flood": {"weather": "signs of heavy rain", "river": "river levels", "news": "news reports"},
-    "landslide": {"ground": "ground measurements", "news": "news reports"},
+    "storm": {"weather": "signs of strong wind", "news": "news reports"},
+    "landslide": {"weather": "signs of heavy rain", "ground": "ground measurements", "news": "news reports"},
 }
 
 

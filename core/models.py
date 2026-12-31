@@ -33,7 +33,8 @@ class Event:
 
     @property
     def last_seen(self) -> datetime:
-        return max(report.observed_at for report in self.reports)
+        """When the event itself was last reported. Clues such as rain do not count."""
+        return max(report.observed_at for report in self.reports if report.kind == self.kind)
 
     @property
     def types(self) -> set[str]:

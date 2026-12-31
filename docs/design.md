@@ -35,7 +35,9 @@ Never show a claim without its evidence, its age and its weaknesses.
    as a failure. We learnt this when a retired satellite's empty file looked like
    "no fires".
 6. **Uncertain events look uncertain.** Marks go from hollow to solid.
-7. **Events, not people.** proofmap does not track individuals.
+7. **A clue is not an event.** Heavy rain can support a landslide that somebody
+   reported, but rain alone never puts a landslide on the map.
+8. **Events, not people.** proofmap does not track individuals.
 
 ## Considered and left out
 
@@ -45,13 +47,14 @@ Never show a claim without its evidence, its age and its weaknesses.
 
 ## Known limits
 
-- The limits (5, 10 and 25 km, 24 hours, 50 mm, 60%, 30%, 15%) are guesses that
+- The limits (5, 10 and 25 km, 24 hours, 50 mm, 75 km/h, 60%, 30%, 15%) are guesses that
   need real examples.
 - News is read by word rules, in English only. Swahili, Luganda, French, Amharic
   and Somali stories are missed.
 - News is placed at the centre of a town. Neighbourhoods and rivers are unknown.
 - Stories that name only a country or region are left off the map.
-- Heavy rain comes from a weather model, not from measurements.
+- Rain and wind come from a weather model, not from measurements. It can miss
+  small, sudden storms.
 - Two satellites are used. They pass only a few times a day and cannot see
   through thick cloud.
 - Other explanations come from a fixed list for each kind of event.

@@ -1,6 +1,6 @@
 // Turns data into the words and marks people see.
 
-const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood', landslide: 'landslide' };
+const KIND_NAMES = { fire: 'fire', earthquake: 'earthquake', flood: 'flood', landslide: 'landslide', storm: 'storm' };
 const CERTAINTY = { low: 'Possible', medium: 'Likely', high: 'Well-supported' };
 
 export function headline(event) {

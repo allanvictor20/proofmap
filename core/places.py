@@ -124,11 +124,13 @@ def describe_point(latitude: float, longitude: float) -> str | None:
     ]
     if not nearby:
         return None
-    # A town people have heard of is more useful than the closest hamlet.
-    nearby = [place for place in nearby if place.population >= 10_000] or nearby
-    distance, place = min(
+    measured = sorted(
         ((km_between(latitude, longitude, p.latitude, p.longitude), p) for p in nearby),
         key=lambda pair: pair[0],
     )
+    distance, place = measured[0]
+    if distance >= 3:
+        # Out of town, a place people have heard of is more useful than a hamlet.
+        distance, place = next((m for m in measured if m[1].population >= 10_000), measured[0])
     town = f"{place.name}, {place.country}"
     return town if distance < 3 else f"{distance:.0f} km from {town}"

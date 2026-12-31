@@ -12,8 +12,8 @@ sure we are and why, what else it could be, and what is missing.
 |---|---|---|
 | United States Geological Survey | Earthquakes | 5 minutes |
 | Two satellites, through NASA | Strong heat, which may be fire | 30 minutes |
-| Open-Meteo weather model | Very heavy rain at 100 towns, a clue for floods | 3 hours |
-| 11 news feeds | Stories about fires, floods, landslides and earthquakes | 15 minutes |
+| Open-Meteo weather model | Very heavy rain and strong wind at 100 towns, clues for floods, landslides and storms | 3 hours |
+| 11 news feeds | Stories about fires, floods, storms, landslides and earthquakes | 15 minutes |
 
 No keys or accounts are needed.
 
@@ -35,6 +35,12 @@ To check that every live source works:
 
 ```bash
 python -m tools.check_sources
+```
+
+To see how the news reader judged today's headlines:
+
+```bash
+python -m tools.review_news
 ```
 
 ## Change it
@@ -63,7 +69,7 @@ cd web && npm test
 | `api/` | The server |
 | `web/` | The map and evidence card |
 | `data/` | The list of towns, and your local database |
-| `tools/` | The source check, and the script that builds the list of towns |
+| `tools/` | The source check, the news review, and the script that builds the list of towns |
 | `docs/` | [Design notes](docs/design.md) and [credits](docs/credits.md) |
 
 ## Please note

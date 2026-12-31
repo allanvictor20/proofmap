@@ -118,7 +118,7 @@ def events() -> dict:
         "events": current_events(now),
         "sources": [
             {"name": c.name, "status": c.status(now), "last_success": c.last_success,
-             "last_error": c.last_error, "note": c.note}
+             "last_error": c.last_error, "looked_at": c.looked_at, "note": c.note}
             for c in collectors
         ],
     }

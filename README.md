@@ -11,7 +11,7 @@ sure we are and why, what else it could be, and what is missing.
 | Source | Shows | How often |
 |---|---|---|
 | United States Geological Survey | Earthquakes | 5 minutes |
-| NASA satellite | Strong heat, which may be fire | 30 minutes |
+| Two satellites, through NASA | Strong heat, which may be fire | 30 minutes |
 | Open-Meteo weather model | Very heavy rain at 100 towns, a clue for floods | 3 hours |
 | 11 news feeds | Stories about fires, floods, landslides and earthquakes | 15 minutes |
 

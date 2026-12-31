@@ -35,21 +35,27 @@ def choose_towns() -> list[Place]:
     return chosen
 
 
-def parse(data: list | dict, towns: list[Place], now: datetime) -> list[Report]:
+def parse(data: list | dict, towns: list[Place], now: datetime) -> tuple[list[Report], str]:
+    """Reports of heavy rain, and a line about the wettest town."""
     answers = data if isinstance(data, list) else [data]
     if len(answers) != len(towns):
         raise ValueError(f"asked about {len(towns)} towns but got {len(answers)} answers")
     reports = []
+    wettest = (-1.0, "")
     for town, answer in zip(towns, answers):
         hourly = answer["hourly"]
         # Each amount covers the hour that ends at its time.
-        total = sum(
+        amounts = [
             amount
             for time, amount in zip(hourly["time"], hourly["precipitation"])
             if amount is not None
             and timedelta(0) <= now - datetime.fromisoformat(time).replace(tzinfo=timezone.utc)
             < timedelta(hours=24)
-        )
+        ]
+        if len(amounts) < 20:
+            raise ValueError(f"only {len(amounts)} of the last 24 hours are known for {town.name}")
+        total = sum(amounts)
+        wettest = max(wettest, (total, town.name))
         if total < HEAVY_MM:
             continue
         reports.append(Report(
@@ -63,7 +69,7 @@ def parse(data: list | dict, towns: list[Place], now: datetime) -> list[Report]:
             observed_at=now,
             url="https://open-meteo.com/",
         ))
-    return reports
+    return reports, f"{len(towns)} towns, the wettest being {wettest[1]} with {wettest[0]:.0f} mm in 24 hours"
 
 
 class RainCollector(Collector):
@@ -82,4 +88,5 @@ class RainCollector(Collector):
             "forecast_days": 1,
             "timezone": "UTC",
         })
-        return parse(response.json(), towns, datetime.now(timezone.utc))
+        reports, self.looked_at = parse(response.json(), towns, datetime.now(timezone.utc))
+        return reports

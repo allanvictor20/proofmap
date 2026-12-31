@@ -26,6 +26,7 @@ class Collector(ABC):
     def __init__(self) -> None:
         self.last_success: datetime | None = None
         self.last_error: str | None = None
+        self.looked_at: str | None = None  # so "none found" can be believed
         self.note: str | None = None  # anything else people should know
 
     @abstractmethod

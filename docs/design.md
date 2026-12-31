@@ -30,7 +30,10 @@ Never show a claim without its evidence, its age and its weaknesses.
    spots surround a town, a satellite match with a story there is set aside.
 4. **No guessing about places.** If a town's name fits two countries, or looks
    like an ordinary word, the story is left off the map and counted on the page.
-5. **Silence is not safety.** Each source is "fresh", "stale" or "no data".
+5. **Silence is not safety.** Each source is "fresh", "stale" or "no data", and
+   says how much it looked at. A file that is empty for the whole world counts
+   as a failure. We learnt this when a retired satellite's empty file looked like
+   "no fires".
 6. **Uncertain events look uncertain.** Marks go from hollow to solid.
 7. **Events, not people.** proofmap does not track individuals.
 
@@ -49,8 +52,8 @@ Never show a claim without its evidence, its age and its weaknesses.
 - News is placed at the centre of a town. Neighbourhoods and rivers are unknown.
 - Stories that name only a country or region are left off the map.
 - Heavy rain comes from a weather model, not from measurements.
-- One satellite is used. It passes only a few times a day and cannot see through
-  thick cloud.
+- Two satellites are used. They pass only a few times a day and cannot see
+  through thick cloud.
 - Other explanations come from a fixed list for each kind of event.
 
 ## Before a public launch

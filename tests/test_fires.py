@@ -2,10 +2,14 @@ from datetime import datetime, timezone
 
 import pytest
 
-from collectors.fires import parse
+from collectors import fires
 
 HEADER = ("latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,"
           "instrument,confidence,version,bright_ti5,frp,daynight\n")
+
+
+def parse(text):
+    return fires.parse(text, "NOAA-20")[0]
 
 
 def row(latitude, longitude, time="1032", confidence="nominal", frp=5.0):
@@ -35,10 +39,32 @@ def test_squares_are_not_joined_across_the_equator():
     assert len(parse(HEADER + row(0.01, 32.30) + row(-0.01, 32.30))) == 2
 
 
-def test_an_error_page_is_a_failure_but_an_empty_file_is_not():
+def test_an_error_page_and_an_empty_file_are_both_failures():
+    """An empty file once looked like "no fires", after a satellite was retired."""
     with pytest.raises(ValueError):
         parse("<html>Service unavailable</html>")
-    assert parse(HEADER) == []
+    with pytest.raises(ValueError, match="no detections anywhere"):
+        parse(HEADER)
+
+
+def test_no_fires_here_is_fine_if_there_are_some_elsewhere():
+    assert fires.parse(HEADER + row(-33.9, 18.4), "NOAA-20") == ([], 1)
+
+
+def test_one_lost_satellite_is_noted_and_two_are_a_failure(monkeypatch):
+    class Answer:
+        def __init__(self, text):
+            self.text = text
+
+    good = HEADER + row(2.77, 32.30)
+    monkeypatch.setattr(fires, "download", lambda url, **_: Answer(good if "J1_" in url else HEADER))
+    collector = fires.FireCollector()
+    assert len(collector.fetch()) == 1
+    assert "1 from NOAA-20" in collector.looked_at and "NOAA-21" in collector.note
+
+    monkeypatch.setattr(fires, "download", lambda url, **_: Answer(HEADER))
+    with pytest.raises(ConnectionError):
+        collector.fetch()
 
 
 def test_a_damaged_row_does_not_lose_the_others():

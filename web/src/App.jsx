@@ -80,6 +80,7 @@ export default function App() {
                 {data.sources.map((source) => (
                   <li key={source.name} className={source.status.replace(' ', '-')}>
                     <strong>{source.name}</strong> {sourceMessage(source)}
+                    {source.looked_at && <span className="detail">Looked at {source.looked_at}</span>}
                     {source.note && <span className="detail">{source.note}</span>}
                   </li>
                 ))}

@@ -13,10 +13,13 @@ from collectors.base import Collector, download
 from collectors.region import in_east_africa
 from core.models import Report
 
-URL = (
-    "https://firms.modaps.eosdis.nasa.gov/data/active_fire/"
-    "suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv"
-)
+# NASA retired a third satellite, Suomi NPP, on 2 November 2026. Its file still
+# downloads, but it is empty. That is why parse() refuses an empty file.
+FOLDER = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/"
+SATELLITES = {
+    "NOAA-20": FOLDER + "noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv",
+    "NOAA-21": FOLDER + "noaa-21-viirs-c2/csv/J2_VIIRS_C2_Global_24h.csv",
+}
 NEEDED_COLUMNS = {"latitude", "longitude", "acq_date", "acq_time", "confidence", "frp"}
 
 # One fire often fills several neighbouring detections. Those seen in the same
@@ -31,15 +34,18 @@ def _observed_at(row: dict) -> datetime:
     return seen.replace(tzinfo=timezone.utc)
 
 
-def parse(text: str) -> list[Report]:
+def parse(text: str, satellite: str) -> tuple[list[Report], int]:
+    """The reports for East Africa, and how many detections there were worldwide."""
     rows = csv.DictReader(io.StringIO(text))
     missing = NEEDED_COLUMNS - set(rows.fieldnames or [])
     if missing:
         # An error page must count as a failure, not as "no fires today".
         raise ValueError(f"not a fire file; missing columns: {sorted(missing)}")
 
+    worldwide = 0
     squares: dict[tuple, list[tuple[float, float, float]]] = {}
     for row in rows:
+        worldwide += 1
         try:
             latitude, longitude = float(row["latitude"]), float(row["longitude"])
             power = float(row["frp"])
@@ -55,12 +61,16 @@ def parse(text: str) -> list[Report]:
         square = (seen, floor(latitude / SQUARE_DEGREES), floor(longitude / SQUARE_DEGREES))
         squares.setdefault(square, []).append((power, latitude, longitude))
 
+    if worldwide == 0:
+        # Something is always burning somewhere, so an empty file is a fault.
+        raise ValueError("the file has no detections anywhere in the world")
+
     reports = []
     for (seen, row_number, column_number), detections in squares.items():
         power, latitude, longitude = max(detections)  # the strongest heat
         count = len(detections)
         reports.append(Report(
-            id=f"nasa-viirs:{seen:%Y%m%dT%H%M}:{row_number}:{column_number}",
+            id=f"{satellite.lower()}:{seen:%Y%m%dT%H%M}:{row_number}:{column_number}",
             source="NASA satellite",
             source_type="satellite",
             kind="fire",
@@ -71,7 +81,7 @@ def parse(text: str) -> list[Report]:
             observed_at=seen,
             url="https://firms.modaps.eosdis.nasa.gov/map/",
         ))
-    return reports
+    return reports, worldwide
 
 
 class FireCollector(Collector):
@@ -81,4 +91,18 @@ class FireCollector(Collector):
     stale_after = timedelta(hours=2)
 
     def fetch(self) -> list[Report]:
-        return parse(download(URL, timeout=120).text)
+        reports: list[Report] = []
+        looked_at, failures = [], []
+        for satellite, url in SATELLITES.items():
+            try:
+                found, worldwide = parse(download(url, timeout=120).text, satellite)
+            except Exception as error:
+                failures.append(f"{satellite}: {type(error).__name__}: {error}")
+            else:
+                reports += found
+                looked_at.append(f"{worldwide:,} from {satellite}")
+        if not looked_at:
+            raise ConnectionError("no satellite file could be used. " + "; ".join(failures))
+        self.looked_at = "detections worldwide: " + ", ".join(looked_at)
+        self.note = f"One satellite is missing. {failures[0]}" if failures else None
+        return reports

@@ -91,13 +91,17 @@ def clean(text: str | None) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int]:
-    """The reports in one feed, and how many stories had no clear place."""
+def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int, int]:
+    """The reports in one feed, how many stories had no clear place, and how many
+    recent stories were read in all."""
     root = ElementTree.fromstring(xml)
     if root.tag != "rss":
         raise ValueError("not a news feed")
-    reports, unplaced = [], 0
-    for item in root.iter("item"):
+    reports, unplaced, recent = [], 0, 0
+    items = list(root.iter("item"))
+    if not items:
+        raise ValueError("the feed has no stories")
+    for item in items:
         title, summary = clean(item.findtext("title")), clean(item.findtext("description"))
         link = clean(item.findtext("link"))
         try:
@@ -109,6 +113,7 @@ def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int]:
         published = min(published.astimezone(timezone.utc), now)
         if not title or not link or now - published > MAX_AGE:
             continue
+        recent += 1
 
         publisher, home = feed.publisher, feed.country
         credit = re.match(r"\[([^\]]{2,60})\]\s*", summary)
@@ -132,7 +137,7 @@ def parse(xml: bytes, feed: Feed, now: datetime) -> tuple[list[Report], int]:
             latitude=place.latitude, longitude=place.longitude, observed_at=published,
             url=link, summary=summary,
         ))
-    return reports, unplaced
+    return reports, unplaced, recent
 
 
 class NewsCollector(Collector):
@@ -157,7 +162,11 @@ class NewsCollector(Collector):
             raise ConnectionError("no news feed could be read: " + "; ".join(failures))
 
         good = [result for result in results if not isinstance(result, Exception)]
-        unplaced = sum(count for _, count in good)
+        unplaced = sum(count for _, count, _ in good)
+        read_count = sum(count for _, _, count in good)
+        if read_count == 0:
+            raise ConnectionError("the feeds answered, but no story is from the last 2 days")
+        self.looked_at = f"{read_count} stories from the last 2 days, in {len(good)} feeds"
         notes = []
         if failures:
             notes.append(f"{len(failures)} of {len(FEEDS)} feeds failed: {'; '.join(failures)}")
@@ -165,4 +174,4 @@ class NewsCollector(Collector):
             notes.append(f"{unplaced} relevant {'story' if unplaced == 1 else 'stories'} "
                          "left off the map because the place was unclear")
         self.note = ". ".join(notes) or None
-        return [report for reports, _ in good for report in reports]
+        return [report for reports, _, _ in good for report in reports]

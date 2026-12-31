@@ -10,6 +10,9 @@
 - Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - News: each story links to its publisher
 
+The idea of using NASA's public fire files came from Osiris and ShadowBroker.
+World Monitor's test data helped confirm the names of their columns.
+
 ## Ideas
 
 proofmap borrows ideas from these projects. No code has been copied from them.

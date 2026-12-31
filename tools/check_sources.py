@@ -16,12 +16,13 @@ def main() -> int:
             failed += 1
             print(f"  FAILED  {type(error).__name__}: {error}")
             continue
-        print(f"  works, {len(reports)} reports for East Africa")
+        print(f"  answered, {len(reports)} reports for East Africa")
+        print(f"  looked at {collector.looked_at}")
         if collector.note:
             print(f"  note: {collector.note}")
         for report in reports[:5]:
             print(f"  - [{report.kind}] {report.title} ({report.source})")
-    print("\nAll sources work." if not failed else f"\n{failed} source(s) failed.")
+    print("\nAll sources answered with real data." if not failed else f"\n{failed} source(s) failed.")
     return failed
 
 

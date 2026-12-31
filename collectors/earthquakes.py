@@ -10,6 +10,9 @@ URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson
 
 
 def parse(data: dict) -> list[Report]:
+    if not data["features"]:
+        # The world has several earthquakes of this size every day.
+        raise ValueError("the list has no earthquakes anywhere in the world")
     reports = []
     for feature in data["features"]:
         longitude, latitude = feature["geometry"]["coordinates"][:2]
@@ -36,4 +39,7 @@ class EarthquakeCollector(Collector):
     source_type = "sensor"
 
     def fetch(self) -> list[Report]:
-        return parse(download(URL).json())
+        data = download(URL).json()
+        reports = parse(data)
+        self.looked_at = f"{len(data['features'])} earthquakes worldwide in the last day"
+        return reports

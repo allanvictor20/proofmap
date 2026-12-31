@@ -36,6 +36,11 @@ def test_earthquakes_keep_the_region_and_the_review_status():
     assert [(r.id, r.trust) for r in reports] == [("usgs:a", "measured"), ("usgs:c", "reviewed")]
 
 
+def test_an_empty_world_is_a_failure():
+    with pytest.raises(ValueError):
+        earthquakes.parse({"features": []})
+
+
 # News
 
 @pytest.mark.parametrize("example", HEADLINES, ids=lambda e: e["title"][:40])
@@ -57,11 +62,11 @@ TODAY = "Sat, 02 Jan 2027 09:00:00 GMT"
 
 def test_republished_stories_are_credited_to_the_original_paper():
     xml = feed_xml(("Uganda: Fire Guts Shops in Gulu", TODAY, "[Nile Post] Traders &amp; <b>owners</b> wept"))
-    [report], unplaced = news.parse(xml, ALL_AFRICA, NOW)
+    [report], unplaced, recent = news.parse(xml, ALL_AFRICA, NOW)
     assert (report.source, report.title) == ("Nile Post", "Fire Guts Shops in Gulu")
     assert report.summary == "Traders & owners wept"
     assert (round(report.latitude), round(report.longitude)) == (3, 32)
-    assert unplaced == 0
+    assert (unplaced, recent) == (0, 1)
 
 
 def test_old_unplaced_and_undated_stories_stay_off_the_map():
@@ -69,7 +74,7 @@ def test_old_unplaced_and_undated_stories_stay_off_the_map():
         ("Fire in Gulu", "Mon, 21 Dec 2026 09:00:00 GMT", ""),
         ("Fire destroys warehouse", TODAY, "No town is named here"),
         ("Fire in Lira City", "not a date", ""))
-    assert news.parse(xml, ALL_AFRICA, NOW) == ([], 1)
+    assert news.parse(xml, ALL_AFRICA, NOW) == ([], 1, 1)
 
 
 def test_a_web_page_is_not_a_news_feed():
@@ -99,6 +104,20 @@ def test_one_broken_feed_is_noted_and_the_rest_still_work(monkeypatch):
         collector.fetch()
 
 
+def test_a_feed_without_stories_is_a_failure():
+    with pytest.raises(ValueError):
+        news.parse(feed_xml(), ALL_AFRICA, NOW)
+
+
+def test_feeds_with_only_old_stories_are_a_failure(monkeypatch):
+    class Answer:
+        content = feed_xml(("Fire in Gulu", "Mon, 01 Jan 2024 09:00:00 GMT", ""))
+
+    monkeypatch.setattr(news, "download", lambda url, **_: Answer())
+    with pytest.raises(ConnectionError, match="no story is from the last 2 days"):
+        news.NewsCollector().fetch()
+
+
 # Rain
 
 GULU = Place("Gulu", "Uganda", 2.77, 32.30, 100_000)
@@ -112,7 +131,8 @@ def rainfall(mm_each_hour):
 
 
 def test_only_the_last_24_hours_of_heavy_rain_count():
-    [report] = rain.parse([rainfall(3), rainfall(1)], [GULU, KASESE], NOW)
+    [report], wettest = rain.parse([rainfall(3), rainfall(1)], [GULU, KASESE], NOW)
+    assert "Gulu with 72 mm" in wettest
     assert "Gulu" in report.title and "72 mm" in report.title
     assert report.kind == "flood" and report.source_type == "weather"
 

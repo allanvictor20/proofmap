@@ -78,6 +78,7 @@ def parse(text: str) -> list[Report]:
 
 class FireCollector(Collector):
     name = "fires"
+    source_type = "satellite"
     refresh_every = timedelta(minutes=30)  # the file is large and changes slowly
     stale_after = timedelta(hours=2)
 

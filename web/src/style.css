@@ -1,0 +1,85 @@
+/* Colours borrowed from printed survey maps: pale sheet, dark green ink. */
+:root {
+  --sheet: #f1f5f2;
+  --ink: #1b2e2b;
+  --quiet: #50645f;
+  --line: #c3d0ca;
+  --fire: #b5301a;
+  --earthquake: #35459c;
+  --flood: #0f6d7a;
+  --warning: #7a4d00;
+  --mark: var(--ink);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--sheet);
+  font: 400 1rem/1.5 'Atkinson Hyperlegible', sans-serif;
+}
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--earthquake); outline-offset: 2px; }
+h2:focus { outline: none; }
+
+.page { display: grid; grid-template-columns: 1fr 25rem; height: 100vh; height: 100dvh; }
+.map { height: 100%; background: #dfe8e3; font-family: inherit; }
+.map .leaflet-tile-pane { filter: saturate(0.35) contrast(0.95); }
+.panel { overflow-y: auto; padding: 1.5rem; border-left: 1px solid var(--line); }
+.panel section, .panel details { margin-top: 1.5rem; }
+
+h1 { font-size: 2rem; line-height: 1.2; }
+h2 { font-size: 1.125rem; }
+h3 { font-size: 1rem; margin-bottom: 0.25rem; }
+.detail { display: block; color: var(--quiet); font-size: 0.875rem; }
+.warning { padding: 0.75rem 1rem; margin-bottom: 1rem; color: #fff; background: var(--warning); }
+
+.fire { --mark: var(--fire); }
+.earthquake { --mark: var(--earthquake); }
+.flood { --mark: var(--flood); }
+
+/* The more certain, the more solid. The map uses the same marks. */
+.mark {
+  flex: none;
+  width: 1.125rem; height: 1.125rem;
+  border: 3px solid var(--mark); border-radius: 50%;
+}
+.mark.medium { background: color-mix(in srgb, var(--mark) 50%, transparent); }
+.mark.high { background: var(--mark); }
+
+.key { display: flex; gap: 1rem; margin-top: 1rem; font-size: 0.875rem; }
+.key li { display: flex; align-items: center; gap: 0.375rem; }
+
+.sources li { padding: 0.25rem 0; }
+.sources strong { text-transform: capitalize; }
+.sources .stale, .sources .no-data { color: var(--warning); }
+
+.events { margin-top: 0.5rem; }
+.events li { border-top: 1px solid var(--line); }
+.events button {
+  display: flex; align-items: center; gap: 0.75rem;
+  width: 100%; min-height: 3.5rem; padding: 0.5rem 0;
+  text-align: left; background: none; border: 0;
+}
+.events button:hover strong { text-decoration: underline; }
+
+.card h2 { margin-top: 1.25rem; font-size: 2rem; line-height: 1.15; color: var(--mark); }
+.card ul { padding-left: 1.25rem; list-style: disc; }
+.card li + li { margin-top: 0.375rem; }
+.card summary { cursor: pointer; padding: 0.375rem 0; }
+.back { min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid var(--quiet); }
+.back:hover { background: #fff; }
+
+.confidence { margin-top: 1rem; }
+.meter { display: block; height: 0.625rem; margin-bottom: 0.375rem; border: 2px solid var(--mark);
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 / 12% 100%; }
+.meter.medium { background-size: 50% 100%; }
+.meter.high { background-size: 88% 100%; }
+
+@media (max-width: 48rem) {
+  .page { grid-template-columns: 1fr; grid-template-rows: 45dvh 1fr; }
+  .panel { padding: 1rem; border-left: 0; border-top: 1px solid var(--line); }
+}

@@ -20,6 +20,7 @@ def test_only_east_african_earthquakes_are_kept():
 
 class Unreliable(Collector):
     name = "unreliable"
+    source_type = "sensor"
     working = True
 
     def fetch(self):
@@ -30,7 +31,7 @@ class Unreliable(Collector):
 
 def test_a_failure_keeps_old_data_and_admits_it():
     collector = Unreliable()
-    assert collector.status() == "no data"
+    assert collector.status() == "loading"
     collector.refresh()
     assert collector.status() == "fresh"
 
@@ -40,10 +41,20 @@ def test_a_failure_keeps_old_data_and_admits_it():
     assert collector.status(collector.last_success + timedelta(hours=2)) == "stale"
 
 
+def test_a_source_that_never_worked_has_no_data():
+    collector = Unreliable()
+    collector.working = False
+    collector.refresh()
+    assert collector.status() == "no data"
+
+
 def test_the_server_returns_evidence_and_source_health(monkeypatch):
-    monkeypatch.setattr(main, "collectors", [Unreliable()])
-    monkeypatch.setattr(main, "last_attempt", {})
+    collector = Unreliable()
+    collector.refresh()
+    monkeypatch.setattr(main, "collectors", [collector])
     body = TestClient(main.app).get("/events").json()
     assert body["events"][0]["confidence"] == "low"
     assert body["events"][0]["reasons"]
+    assert (body["events"][0]["latitude"], body["events"][0]["longitude"]) == (0.5, 30.0)
+    assert body["events"][0]["other_explanations"] == ["An explosion at a mine or quarry"]
     assert body["sources"][0]["status"] == "fresh"

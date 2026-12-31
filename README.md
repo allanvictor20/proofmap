@@ -7,9 +7,9 @@ next question: **how do you know?**
 
 ## Status
 
-Early. The server collects earthquakes and satellite fire detections, groups
-reports and explains its confidence. The map and the news collector are not
-built.
+Early. proofmap collects earthquakes and satellite fire detections, groups
+them, and shows each event on a map with its evidence. The news collector is not
+built, so no event can rise above low confidence yet.
 
 ## Run it
 
@@ -22,13 +22,23 @@ pip install -r requirements.txt
 uvicorn api.main:app --reload
 ```
 
-Open http://localhost:8000/events for the data, or http://localhost:8000/docs
-to explore the server.
+Leave that running. In a second terminal, start the map (you need Node.js 22.12
+or newer):
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The first fire download is large and can take a
+minute. To see the raw data, open http://localhost:8000/events.
 
 ## Test it
 
 ```bash
 pytest
+cd web && npm test
 ```
 
 ## Folders
@@ -36,7 +46,7 @@ pytest
 | Folder | What it holds |
 |---|---|
 | `collectors/` | One file per source |
-| `core/` | Grouping and confidence rules |
+| `core/` | Grouping, confidence and explanation rules |
 | `api/` | The server |
-| `web/` | The map (not started) |
+| `web/` | The map and evidence card |
 | `docs/` | [Design notes](docs/design.md) and [credits](docs/credits.md) |

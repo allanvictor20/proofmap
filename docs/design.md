@@ -11,7 +11,9 @@ Never show a claim without its evidence, its age and its weaknesses.
 2. **Copies are not evidence.** Two news titles that share at least 60% of
    their words count as one source.
 3. **Silence is not safety.** Every source is "fresh", "stale" or "no data".
-4. **Events, not people.** proofmap does not track individuals.
+4. **Uncertain events look uncertain.** Marks go from hollow to solid as
+   confidence rises.
+5. **Events, not people.** proofmap does not track individuals.
 
 ## Known limits
 
@@ -20,10 +22,12 @@ Never show a claim without its evidence, its age and its weaknesses.
 - Satellite heat is not always fire. Volcanoes and factories also appear.
 - Farm fires less than 25 km apart are joined into one event.
 - Reports live in memory and are lost when the server stops.
-- The evidence card's "other explanation" and "missing" parts are not built.
+- Other explanations come from a fixed list for each kind of event.
+- Without a news collector, even a confirmed earthquake stays at low confidence.
+- The map pictures come from OpenStreetMap's shared server, which is meant for
+  light use. A public launch needs a proper map provider.
 
 ## Next steps
 
 1. A news collector.
 2. A database for reports.
-3. The map and the evidence card.

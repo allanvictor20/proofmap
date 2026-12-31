@@ -34,6 +34,7 @@ def parse(data: dict) -> list[Report]:
 
 class EarthquakeCollector(Collector):
     name = "earthquakes"
+    source_type = "sensor"
 
     def fetch(self) -> list[Report]:
         response = httpx.get(URL, timeout=15)

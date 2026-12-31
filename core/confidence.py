@@ -23,6 +23,10 @@ def _words(text: str) -> set[str]:
     return set(re.findall(r"\w+", text.lower()))
 
 
+def _count(number: int, thing: str) -> str:
+    return f"{number} {thing}{'' if number == 1 else 's'}"
+
+
 def looks_copied(a: Report, b: Report) -> bool:
     """True if two news titles share most of their words."""
     if a.source_type != "news" or b.source_type != "news":
@@ -51,10 +55,10 @@ def assess(event: Event, now: datetime) -> Assessment:
     else:
         confidence = "low"
 
-    reasons = [f"{len(independent)} independent source(s): "
+    reasons = [f"{_count(len(independent), 'independent source')}: "
                + ", ".join(report.source for report in independent)]
     if copies:
-        reasons.append(f"{len(copies)} repeated or copied report(s) not counted")
+        reasons.append(f"{_count(len(copies), 'repeated or copied report')} not counted")
     if len(types) == 1:
         reasons.append(f"Weakness: every source is of one type ({types.pop()})")
     is_old = now - event.last_seen > OLD_AFTER

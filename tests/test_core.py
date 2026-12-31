@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from core.confidence import assess
+from core.explanations import missing_evidence, other_explanations
 from core.grouping import group_reports
 from core.models import Report
 
@@ -55,3 +56,16 @@ def test_reports_on_both_sides_of_the_equator_can_match():
     north = report("7", "satellite", "satellite", "Heat", latitude=0.05)
     south = report("8", "paper-a", "news", "Fire", latitude=-0.05)
     assert len(group_reports([north, south])) == 1
+
+
+def test_other_explanations_go_once_news_agrees():
+    [heat_only] = group_reports([SATELLITE])
+    [with_news] = group_reports([SATELLITE, NEWS])
+    assert "A farmer clearing a field" in other_explanations(heat_only)
+    assert other_explanations(with_news) == []
+
+
+def test_not_found_is_different_from_not_looked_for():
+    [event] = group_reports([SATELLITE])
+    assert missing_evidence(event, {"satellite", "news"}) == ["No news reports found"]
+    assert "does not collect them yet" in missing_evidence(event, {"satellite"})[0]

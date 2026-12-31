@@ -8,6 +8,7 @@ from core.models import Report
 
 class Collector(ABC):
     name: str
+    source_type: str  # "sensor", "satellite" or "news"
     refresh_every = timedelta(minutes=5)
     stale_after = timedelta(hours=1)
 
@@ -35,5 +36,5 @@ class Collector(ABC):
         """"no data" is not the same as "nothing happened"."""
         now = now or datetime.now(timezone.utc)
         if self.last_success is None:
-            return "no data"
+            return "no data" if self.last_error else "loading"
         return "stale" if now - self.last_success > self.stale_after else "fresh"

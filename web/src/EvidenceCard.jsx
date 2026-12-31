@@ -34,7 +34,7 @@ function NotCounted({ title, reports }) {
   );
 }
 
-export default function EvidenceCard({ event, onClose }) {
+export default function EvidenceCard({ event, onClose, children }) {
   const title = useRef(null);
   useEffect(() => title.current.focus(), [event.id]);
 
@@ -66,6 +66,7 @@ export default function EvidenceCard({ event, onClose }) {
       </section>
       <NotCounted title={`${event.copy_count} repeated or copied`} reports={event.copies} />
       <NotCounted title={`${event.set_aside.length} set aside, because it may be luck`} reports={event.set_aside} />
+      {children}
     </article>
   );
 }

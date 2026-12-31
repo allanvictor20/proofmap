@@ -28,8 +28,11 @@ def build_map() -> None:
 
 
 if __name__ == "__main__":
+    try:
+        import sgp4, uvicorn, websockets  # noqa: E401, F401
+    except ImportError as missing:
+        sys.exit(f"{missing.name} is not installed yet. Run: python -m pip install -r requirements.txt")
     build_map()
-    import uvicorn
 
     print("\nOpen http://localhost:8000\n")
     uvicorn.run("api.main:app", host="127.0.0.1", port=8000)

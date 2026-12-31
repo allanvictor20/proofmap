@@ -8,3 +8,5 @@ dist/
 
 # The local database
 data/*.db*
+# Lists saved so that they are not downloaded again
+data/cache/

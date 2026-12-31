@@ -1,0 +1,8 @@
+[
+{"id": "water:gerd", "name": "Grand Ethiopian Renaissance Dam reservoir", "latitude": 11.0, "longitude": 35.15, "subtype": "", "details": {"River": "Blue Nile", "Shared by": "Ethiopia, Sudan, EG"}, "url": "", "note": "Ethiopia's fill of Africa's largest hydropower dam sets how much Blue Nile water reaches Sudan and Egypt."},
+{"id": "water:roseires", "name": "Roseires reservoir", "latitude": 11.6, "longitude": 34.4, "subtype": "", "details": {"River": "Blue Nile", "Shared by": "Sudan, Ethiopia"}, "url": "", "note": "The first Sudanese dam below the GERD; its operation depends directly on Ethiopian releases."},
+{"id": "water:tana", "name": "Lake Tana", "latitude": 12.0, "longitude": 37.3, "subtype": "", "details": {"River": "Blue Nile", "Shared by": "Ethiopia"}, "url": "", "note": "Source lake of the Blue Nile, regulated for hydropower and irrigation in northern Ethiopia."},
+{"id": "water:victoria", "name": "Lake Victoria", "latitude": -1.0, "longitude": 33.0, "subtype": "", "details": {"River": "White Nile", "Shared by": "Uganda, Kenya, Tanzania"}, "url": "", "note": "Africa's largest lake feeds the White Nile through Ugandan dams whose releases follow an agreed curve."},
+{"id": "water:turkana", "name": "Lake Turkana", "latitude": 3.5, "longitude": 36.1, "subtype": "", "details": {"River": "Omo (endorheic)", "Shared by": "Kenya, Ethiopia"}, "url": "", "note": "A desert lake fed by the Ethiopian Omo; upstream dams and irrigation threaten its level and fishery."},
+{"id": "water:gibe-iii", "name": "Gibe III reservoir", "latitude": 6.95, "longitude": 37.42, "subtype": "", "details": {"River": "Omo", "Shared by": "Ethiopia, Kenya"}, "url": "", "note": "Ethiopia's largest dam on the Omo, which sets how much water reaches Lake Turkana in Kenya."}
+]

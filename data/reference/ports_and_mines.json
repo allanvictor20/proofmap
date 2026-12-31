@@ -1,0 +1,21 @@
+[
+{"id": "port:djibouti", "name": "Port of Djibouti", "latitude": 11.59, "longitude": 43.15, "subtype": "port", "details": {"Country": "Djibouti", "Type": "mixed"}, "url": "", "note": "Bab el-Mandeb gateway. Chinese + US military bases."},
+{"id": "port:aden", "name": "Port of Aden", "latitude": 12.79, "longitude": 45.03, "subtype": "port", "details": {"Country": "Yemen", "Type": "mixed"}, "url": "", "note": "Red Sea strategic port. Houthi conflict area."},
+{"id": "port:hodeidah", "name": "Port of Hodeidah", "latitude": 14.8, "longitude": 42.95, "subtype": "port", "details": {"Country": "Yemen", "Type": "bulk"}, "url": "", "note": "Yemen's main humanitarian port. Houthi-controlled."},
+{"id": "port:Port of Mombasa", "name": "Port of Mombasa", "latitude": -4.05, "longitude": 39.65, "subtype": "port", "details": {"Country": "Kenya"}, "url": "", "note": ""},
+{"id": "port:Port of Lamu", "name": "Port of Lamu", "latitude": -2.19, "longitude": 40.92, "subtype": "port", "details": {"Country": "Kenya"}, "url": "", "note": ""},
+{"id": "port:Port of Dar es Salaam", "name": "Port of Dar es Salaam", "latitude": -6.83, "longitude": 39.29, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "port:Port of Tanga", "name": "Port of Tanga", "latitude": -5.07, "longitude": 39.11, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "port:Port of Mtwara", "name": "Port of Mtwara", "latitude": -10.27, "longitude": 40.2, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "port:Port of Zanzibar", "name": "Port of Zanzibar", "latitude": -6.16, "longitude": 39.19, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "port:Port of Berbera", "name": "Port of Berbera", "latitude": 10.44, "longitude": 45.01, "subtype": "port", "details": {"Country": "Somalia"}, "url": "", "note": ""},
+{"id": "port:Port of Mogadishu", "name": "Port of Mogadishu", "latitude": 2.03, "longitude": 45.34, "subtype": "port", "details": {"Country": "Somalia"}, "url": "", "note": ""},
+{"id": "port:Port of Kismayo", "name": "Port of Kismayo", "latitude": -0.38, "longitude": 42.55, "subtype": "port", "details": {"Country": "Somalia"}, "url": "", "note": ""},
+{"id": "port:Port of Bosaso", "name": "Port of Bosaso", "latitude": 11.29, "longitude": 49.18, "subtype": "port", "details": {"Country": "Somalia"}, "url": "", "note": ""},
+{"id": "port:Port Bell, Lake Victoria", "name": "Port Bell, Lake Victoria", "latitude": 0.29, "longitude": 32.65, "subtype": "port", "details": {"Country": "Uganda"}, "url": "", "note": ""},
+{"id": "port:Port of Kisumu, Lake Victoria", "name": "Port of Kisumu, Lake Victoria", "latitude": -0.1, "longitude": 34.75, "subtype": "port", "details": {"Country": "Kenya"}, "url": "", "note": ""},
+{"id": "port:Port of Mwanza, Lake Victoria", "name": "Port of Mwanza, Lake Victoria", "latitude": -2.52, "longitude": 32.9, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "port:Port of Bujumbura, Lake Tanganyika", "name": "Port of Bujumbura, Lake Tanganyika", "latitude": -3.38, "longitude": 29.35, "subtype": "port", "details": {"Country": "Burundi"}, "url": "", "note": ""},
+{"id": "port:Port of Kigoma, Lake Tanganyika", "name": "Port of Kigoma, Lake Tanganyika", "latitude": -4.88, "longitude": 29.62, "subtype": "port", "details": {"Country": "Tanzania"}, "url": "", "note": ""},
+{"id": "mine:kibali", "name": "Kibali", "latitude": 3.07, "longitude": 29.76, "subtype": "mine", "details": {"Mineral": "Gold", "Operator": "Barrick Gold / AngloGold Ashanti JV", "Country": "DRC"}, "url": "", "note": ""}
+]

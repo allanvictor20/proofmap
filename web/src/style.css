@@ -30,8 +30,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h2:focus { outline: none; }
 
 .page { display: grid; grid-template-columns: 1fr 25rem; height: 100vh; height: 100dvh; }
+.mapbox { position: relative; min-height: 0; }
 .map { height: 100%; background: #dfe8e3; font-family: inherit; }
-.map .leaflet-tile-pane { filter: saturate(0.35) contrast(0.95); }
+.map.map .leaflet-tile-pane { filter: saturate(0.35) contrast(0.95); }
 .panel { overflow-y: auto; padding: 1.5rem; border-left: 1px solid var(--line); }
 .panel section, .panel details { margin-top: 1.5rem; }
 
@@ -98,6 +99,63 @@ select { font: inherit; color: inherit; padding: 0.25rem 0.5rem; background: #ff
   background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 / 12% 100%; }
 .meter.medium { background-size: 50% 100%; }
 .meter.high { background-size: 88% 100%; }
+
+nav { display: flex; margin-top: 1rem; border-bottom: 1px solid var(--quiet); }
+nav button { flex: 1; min-height: 2.75rem; padding: 0; background: none; border: 0; border-bottom: 4px solid transparent; }
+nav button:hover { background: #fff; }
+nav button[aria-current] { font-weight: 700; border-color: var(--ink); }
+nav + * { margin-top: 1rem; }
+
+.background {
+  position: absolute; right: 0.625rem; top: 0.625rem; z-index: 1000;
+  display: grid; gap: 0.25rem; padding: 0.5rem 0.75rem;
+  background: var(--sheet); border: 1px solid var(--quiet); font-size: 0.875rem;
+}
+.background label { display: flex; align-items: center; gap: 0.375rem; }
+
+/* Layers. Events are circles, so everything else is a square or its own shape. */
+.icon, .pin span { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none; position: relative; }
+.icon svg, .pin svg { width: 1rem; height: 1rem; overflow: visible; }
+.icon .outline, .pin .outline { fill: none; stroke: var(--mark); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.icon .solid, .pin .solid { fill: var(--mark); }
+.pin span { background: #fff; border: 1.5px solid var(--mark); }
+.pin.bare span { background: none; border: 0; }
+.pin.bare svg { width: 1.375rem; height: 1.375rem; }
+.pin.bare .solid { stroke: #fff; stroke-width: 1.5; paint-order: stroke; }
+.pin.chosen span { outline: 4px solid var(--mark); outline-offset: 1px; }
+.pin b { position: absolute; left: 1rem; top: -0.625rem; padding: 0 0.25rem; color: #fff; background: var(--mark); font-size: 0.6875rem; line-height: 1rem; }
+
+.search { display: grid; gap: 0.25rem; }
+.search input { font: inherit; color: inherit; width: 100%; min-height: 2.75rem; padding: 0 0.75rem; background: #fff; border: 1px solid var(--quiet); }
+.search + button { margin-top: 0.5rem; }
+fieldset.layers { display: block; }
+.layer { display: grid; grid-template-columns: 1fr auto; align-items: start; border-top: 1px solid var(--line); }
+.layer label { min-height: 2.75rem; }
+.layer .name { flex: 1; }
+.layer label .detail { max-width: 9rem; text-align: right; }
+.panel .layer details { margin: 0; padding: 0.375rem 0 0 0.75rem; font-size: 0.875rem; }
+.panel .layer details[open] { grid-column: 1 / -1; padding: 0 0 0.75rem; }
+.layers + .back { margin-top: 1.5rem; }
+
+.card h2.long { font-size: 1.375rem; line-height: 1.3; }
+.card .events { padding: 0; list-style: none; }
+.card .events li + li { margin: 0; }
+.card audio { width: 100%; margin-top: 1rem; }
+dl { margin: 1rem 0; }
+dl > div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.75rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
+dt { color: var(--quiet); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.link { padding: 0; text-align: left; text-decoration: underline; background: none; border: 0; }
+
+table { width: 100%; margin: 0.5rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.375rem 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; vertical-align: top; }
+th { text-align: left; }
+.panel .scores details { margin: 0; border-top: 1px solid var(--line); }
+.scores summary { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; padding: 0.5rem 0; }
+.scores .bar { grid-column: 1 / -1; height: 0.375rem; background: var(--line); }
+.scores .bar span { display: block; height: 100%; background: var(--ink); }
+.scores ul { padding-bottom: 0.5rem; }
+.match { padding: 0.5rem 0; }
 
 @media (max-width: 48rem) {
   .page { grid-template-columns: 1fr; grid-template-rows: 45dvh 1fr; }

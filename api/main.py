@@ -8,7 +8,7 @@ from math import floor
 from pathlib import Path
 from threading import Event as Signal, Lock, Thread
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -25,6 +25,9 @@ from core.grouping import group_reports
 from core.models import Event, Report
 from core.places import describe_point, km_between
 from core.store import Store
+from layers.base import SavedLayer
+from layers.catalogue import build_layers
+from layers.lookup import look_up
 
 ROOT = Path(__file__).parent.parent
 RETRY_AFTER_FAILURE = timedelta(minutes=5)
@@ -36,6 +39,8 @@ store = Store(os.environ.get("PROOFMAP_DB", ROOT / "data" / "proofmap.db"))
 collectors: list[Collector] = [
     EarthquakeCollector(), FireCollector(), WeatherCollector(), HealthCollector(), NewsCollector(),
 ]
+
+layers = build_layers()
 
 
 def keep_refreshing(collector: Collector, stop: Signal) -> None:
@@ -143,6 +148,49 @@ def events() -> dict:
             for c in collectors
         ],
     }
+
+
+@app.get("/api/layers")
+def list_layers() -> list[dict]:
+    """What there is to show. This downloads nothing."""
+    return [layer.describe() for layer in layers.values()]
+
+
+@app.get("/api/layers/{name}")
+def show_layer(name: str) -> dict:
+    """The items in one layer. Asking for it is what makes it download."""
+    if name not in layers:
+        raise HTTPException(404, "There is no such layer")
+    layer = layers[name]
+    layer.refresh_if_due()
+    return {**layer.describe(), "items": layer.current()}
+
+
+@app.get("/api/near")
+def near(latitude: float, longitude: float, km: float = 50) -> list[dict]:
+    """What stands near a point, nearest first: power stations, bases, ports and so on."""
+    found = []
+    for layer in layers.values():
+        if not isinstance(layer, SavedLayer) and layer.name != "airports":
+            continue
+        for item in layer.current():
+            if "path" in item:
+                continue  # a cable or pipeline is a line, and its marker is not where it is
+            away = km_between(latitude, longitude, item["latitude"], item["longitude"])
+            if away <= min(km, 200):
+                found.append({"layer": layer.name, "layer_title": layer.title, "id": item["id"],
+                              "name": item["name"], "km": round(away)})
+    return sorted(found, key=lambda place: place["km"])[:12]
+
+
+@app.get("/api/lookup")
+def lookup(q: str) -> dict:
+    try:
+        return look_up(q[:200])
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    except Exception as error:
+        raise HTTPException(502, "The registry did not answer. Try again in a minute.") from error
 
 
 # The finished map, if it has been built. This must come after the addresses above.

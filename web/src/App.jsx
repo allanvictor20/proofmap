@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Countries from './Countries.jsx';
 import EventMap from './EventMap.jsx';
 import EvidenceCard from './EvidenceCard.jsx';
-import { ago, bySureness, choose, headline, isFaint, sourceMessage, where } from './words.js';
+import ItemCard, { Nearby, StackCard } from './ItemCard.jsx';
+import Layers from './Layers.jsx';
+import Lookup from './Lookup.jsx';
+import { useLayers } from './useLayers.js';
+import { ago, bySureness, choose, headline, isFaint, onMap, sourceMessage, where } from './words.js';
 
 const LISTED = 50;
 const KINDS = [['fire', 'Fires'], ['flood', 'Floods'], ['landslide', 'Landslides'], ['storm', 'Storms'], ['earthquake', 'Earthquakes'],
   ['volcano', 'Volcanoes'], ['outbreak', 'Outbreaks']];
+const TABS = [['events', 'Events'], ['layers', 'Layers'], ['countries', 'Countries'], ['lookup', 'Look up']];
 const EMPTY = { events: [], sources: [], region: null };
 
 export default function App() {
@@ -15,6 +21,9 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [hidden, setHidden] = useState([]);
   const [atLeast, setAtLeast] = useState('low');
+  const [tab, setTab] = useState('events');
+  const [chosen, setChosen] = useState(null); // { layer, id } or { layer, ids }
+  const { layers, active, toggle: toggleLayer, setActive } = useLayers();
 
   useEffect(() => {
     let timer;
@@ -53,11 +62,35 @@ export default function App() {
   const faint = shown.length - listed.length;
   const toggle = (kind) => setHidden((now) => (now.includes(kind) ? now.filter((k) => k !== kind) : [...now, kind]));
   const selected = data.events.find((event) => event.id === selectedId);
-  const close = useCallback(() => setSelectedId(null), []);
+  const close = useCallback(() => {
+    setSelectedId(null);
+    setChosen(null);
+  }, []);
+
+  const drawnLayers = useMemo(() => layers.filter((layer) => active.includes(layer.name) && layer.items), [layers, active]);
+  const chosenLayer = drawnLayers.find((layer) => layer.name === chosen?.layer);
+  const chosenItem = chosenLayer?.items.find((item) => item.id === chosen.id);
+  const chosenStack = chosenLayer && chosen.ids ? chosenLayer.items.filter((item) => chosen.ids.includes(item.id)) : [];
+  function selectEvent(id) {
+    setChosen(null);
+    setSelectedId(id);
+  }
+  function selectItem(layer, id) {
+    if (!active.includes(layer)) toggleLayer(layer); // such as a power station near an event
+    setSelectedId(null);
+    setChosen({ layer, id });
+  }
+  function selectStack(layer, ids) {
+    setSelectedId(null);
+    setChosen({ layer, ids });
+  }
 
   return (
     <div className="page">
-      <EventMap events={shown} region={data.region} selectedId={selectedId} onSelect={setSelectedId} />
+      <EventMap
+        events={shown} layers={drawnLayers} region={data.region} selectedId={selectedId} selectedItem={chosen}
+        onSelect={selectEvent} onSelectItem={selectItem} onSelectStack={selectStack}
+      />
       <main className="panel">
         {offline && (
           <p className="warning" role="alert">
@@ -66,11 +99,29 @@ export default function App() {
           </p>
         )}
         {selected ? (
-          <EvidenceCard event={selected} onClose={close} />
+          <EvidenceCard event={selected} onClose={close}>
+            {onMap(selected) && <Nearby latitude={selected.latitude} longitude={selected.longitude} onSelect={selectItem} />}
+          </EvidenceCard>
+        ) : chosenItem ? (
+          <ItemCard layer={chosenLayer} item={chosenItem} onSelect={selectItem} onClose={close} />
+        ) : chosenStack.length > 0 ? (
+          <StackCard layer={chosenLayer} items={chosenStack} onSelect={selectItem} onClose={close} />
         ) : (
           <>
             <h1>proofmap</h1>
-            <p>Events in East Africa, and how sure we are. Choose one to see the evidence.</p>
+            <p>What is happening in East Africa, and where each fact comes from.</p>
+            <nav aria-label="Parts of proofmap">
+              {TABS.map(([key, label]) => (
+                <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>{label}</button>
+              ))}
+            </nav>
+            {tab === 'layers' && (
+              <Layers layers={layers} active={active} onToggle={toggleLayer} onSelect={selectItem} onClear={() => setActive([])} />
+            )}
+            {tab === 'countries' && <Countries />}
+            {tab === 'lookup' && <Lookup />}
+            {tab === 'events' && <>
+            <p>Several sources agree on these, or they are marked as unsure. Choose one to see the evidence.</p>
             <ul className="key" aria-label="What the marks mean">
               <li>Confidence:</li>
               {['low', 'medium', 'high'].map((level) => (
@@ -129,7 +180,7 @@ export default function App() {
               <ul className="events">
                 {listed.slice(0, LISTED).map((event) => (
                   <li key={event.id}>
-                    <button type="button" className={event.kind} onClick={() => setSelectedId(event.id)}>
+                    <button type="button" className={event.kind} onClick={() => selectEvent(event.id)}>
                       <span className={`mark ${event.confidence}`} aria-hidden="true" />
                       <span>
                         <strong>{headline(event)}</strong>
@@ -140,6 +191,7 @@ export default function App() {
                 ))}
               </ul>
             </section>
+            </>}
           </>
         )}
       </main>

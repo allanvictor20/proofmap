@@ -11,8 +11,9 @@ from core.store import Store
 HEADERS = {"User-Agent": "proofmap/0.1 (+https://github.com/allanvictor20/proofmap)"}
 
 
-def download(url: str, timeout: float = 30, **options) -> httpx.Response:
-    response = httpx.get(url, timeout=timeout, headers=HEADERS, follow_redirects=True, **options)
+def download(url: str, timeout: float = 30, extra_headers: dict | None = None, **options) -> httpx.Response:
+    headers = {**HEADERS, **(extra_headers or {})}
+    response = httpx.get(url, timeout=timeout, headers=headers, follow_redirects=True, **options)
     response.raise_for_status()
     return response
 

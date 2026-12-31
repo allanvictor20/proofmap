@@ -51,9 +51,28 @@ the World Health Organization confirms them.
 
 - **The Global Disaster Alert and Coordination System.** Its flood positions can
   cover a whole region, and its alerts build on sources we already use, so
-  counting it could count the same evidence twice.
+  counting it could count the same evidence twice. It is shown as a layer instead.
+
+## Layers
+
+Events are weighed for how sure we are. Layers are not, so each item shows its source and age.
+
+- A layer downloads only while a page shows it. After a failure it waits twice as long each time.
+- Aircraft and ships that are too old are removed, because an old position looks like a current one.
+- Shared downloads are made once: aircraft and jamming use one sweep, and conflict layers use one set of files.
+- Items on one spot become one mark with a number. Otherwise a hundred headlines about “Kenya” would hide each other.
+- Osiris’s cable map contains hundreds of invented lines, so ours is from ShadowBroker, which has only real cables.
+
+Left out of the three projects, and why:
+
+- Looking up a person by username, phone number or leaked passwords, and scanning other people’s computers: these
+  can harm people, and scanning without permission can be a crime. Known private owners of aircraft are not named either.
+- Osiris’s hidden identity for downloads. proofmap says who it is.
+- Layers with nothing in East Africa, such as the front line in Ukraine, nuclear sites and rain radar.
+- Lake levels from satellites, live traffic, and World Monitor’s stock exchange and company pages, for now.
 
 ## Known limits
+
 
 - The limits (5, 10 and 25 km, 24 hours, 50 mm, 75 km/h, 60%, 30%, 15%) are guesses that
   need real examples.
@@ -77,4 +96,4 @@ the World Health Organization confirms them.
 - Use a proper map provider. OpenStreetMap's shared server is for light use.
 - Check the terms of each news feed. Open-Meteo is free only for non-commercial
   use.
-- Choose a licence for this code.
+- Check the data that is not free for business use, listed in the credits.

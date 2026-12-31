@@ -87,6 +87,7 @@ class Layer(ABC):
         self.last_success: datetime | None = None
         self.last_error: str | None = None
         self.looked_at = ""
+        self.partial = ""  # what went wrong when only some of a layer arrived
         self._failures = 0
         self._next = datetime.min.replace(tzinfo=UTC)
         self._busy = False
@@ -101,6 +102,7 @@ class Layer(ABC):
         return bool(self.key) and not os.environ.get(self.key)
 
     def refresh(self) -> None:
+        self.partial = ""
         try:
             items = self.fetch()
         except Exception as error:  # one broken source must not stop the rest
@@ -148,7 +150,7 @@ class Layer(ABC):
     def describe(self) -> dict:
         return {"name": self.name, "title": self.title, "group": self.group, "source": self.source,
                 "about": self.about, "status": self.status(), "last_success": self.last_success,
-                "last_error": self.last_error, "looked_at": self.looked_at,
+                "last_error": self.last_error, "partial": self.partial, "looked_at": self.looked_at,
                 "count": len(self.current()) if self.last_success else None,
                 "key": self.key, "key_url": self.key_url, "refresh_seconds": self.refresh_every.total_seconds()}
 

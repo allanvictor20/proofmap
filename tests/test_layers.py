@@ -451,3 +451,64 @@ def test_what_stands_near_a_point():
     found = near(0.44, 33.18)  # Jinja, where the Nile leaves Lake Victoria
     assert any("power" == place["layer"] for place in found)
     assert [place["km"] for place in found] == sorted(place["km"] for place in found)
+
+
+def test_wildfire_notices_are_left_out_because_we_have_the_fires():
+    def item(kind, lat, lon, country):
+        return (f"<item><title>x</title><pubDate>Mon, 28 Dec 2026 07:25:32 GMT</pubDate><geo:Point><geo:lat>{lat}</geo:lat>"
+                f"<geo:long>{lon}</geo:long></geo:Point><g:eventtype>{kind}</g:eventtype><g:eventid>{lat}</g:eventid>"
+                f"<g:country>{country}</g:country></item>")
+    xml = ('<rss xmlns:g="http://www.gdacs.org" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#">'
+           + item("WF", 7, 30, "South Sudan") + item("FL", 1, 33, "Uganda")
+           + item("FL", -4, 15, "Democratic Republic of the Congo") + item("DR", 5, 55, "Somalia") + "</rss>")
+    items, _ = surroundings.read_gdacs(xml.encode())
+    assert [item["subtype"] for item in items] == ["flood", "drought"]
+
+
+def test_google_answers_are_sorted_by_newspaper():
+    def item(title, url):
+        return (f"<item><title>{title}</title><link>https://news.google.com/{len(title)}</link>"
+                f"<pubDate>Thu, 31 Dec 2026 10:00:00 GMT</pubDate><source url='{url}'>x</source></item>")
+    xml = "<rss>" + item("One story", "https://www.monitor.co.ug") + item("Two", "https://nation.africa") \
+        + item("Fake", "https://notmonitor.co.ug") + "</rss>"
+    found = headlines.read_google(xml.encode(), ["monitor.co.ug", "nation.africa"], NOW)
+    assert {site: [s.title for s in stories] for site, stories in found.items()} == {
+        "monitor.co.ug": ["One story"], "nation.africa": ["Two"]}
+    assert found["monitor.co.ug"][0].publisher == "Daily Monitor"
+
+
+def test_a_missing_price_keeps_the_last_one_and_says_so(monkeypatch):
+    down = set()
+
+    def download(url, **_):
+        if any(symbol in url for symbol in down):
+            raise ConnectionError("429")
+        return Answer({"chart": {"result": [{"meta": {"regularMarketPrice": 110},
+                                             "indicators": {"quote": [{"close": [90, 100, None, 110]}]}}]}})
+    monkeypatch.setattr(figures, "download", download)
+    layer = figures.PriceLayer()
+    layer.pause = 0
+    layer.refresh()
+    assert len(layer.items) == 7 and layer.items[0]["change"] == 10.0 and layer.partial == ""
+    down.add("GC=F")
+    layer.refresh()
+    assert len(layer.items) == 7 and "Gold" in layer.partial and layer.status() == "fresh"
+
+
+def test_a_silent_paper_keeps_its_older_stories(monkeypatch):
+    working = [True]
+    moment = datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+    def download(url, **_):
+        if "google" in url or ("eyeradio" in url and not working[0]):
+            raise ConnectionError
+        return Answer(content=f"<rss><item><title>Bridge opens in Juba {url[-9:]}</title><link>{url}</link>"
+                              f"<pubDate>{moment}</pubDate></item></rss>".encode())
+    monkeypatch.setattr(headlines, "download", download)
+    layer = headlines.HeadlineLayer()
+    layer.pause = 0
+    layer.refresh()
+    before = len(layer.items)
+    working[0] = False
+    layer.refresh()
+    assert len(layer.items) == before and "Eye Radio" in layer.partial and "Daily Monitor" in layer.partial

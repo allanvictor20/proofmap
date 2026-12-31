@@ -6,8 +6,13 @@ Telegram channel is how ShadowBroker and Osiris do it too.
 
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
+from xml.etree.ElementTree import tostring
+
+from defusedxml import ElementTree
 
 from collectors.base import download
 from collectors.news import FEEDS, Feed, Story, clean, read_stories
@@ -20,25 +25,40 @@ MAX_AGE = timedelta(days=2)
 COUNTRY_SPOTS = {country.name: country for country in COUNTRIES}
 
 
-def _google(publisher: str, site: str, country: str | None) -> Feed:
-    # These papers have no feed of their own, so World Monitor reads them through Google News.
-    return Feed(publisher, f"https://news.google.com/rss/search?q=site:{site}+when:2d&hl=en-US&gl=US&ceid=US:en", country)
-
-
 MORE_FEEDS = [
     Feed("Eye Radio", "https://www.eyeradio.org/feed/", "South Sudan"),
     Feed("Addis Fortune", "https://addisfortune.news/feed", "Ethiopia"),
-    Feed("Daily News", "https://dailynews.co.tz/category/tanzania/feed/", "Tanzania"),
-    _google("Daily Monitor", "monitor.co.ug", "Uganda"),
-    _google("Nation", "nation.africa", "Kenya"),
-    _google("Citizen Digital", "citizen.digital", "Kenya"),
-    _google("The Citizen", "thecitizen.co.tz", "Tanzania"),
-    _google("Radio Tamazuj", "radiotamazuj.org", "South Sudan"),
-    _google("Addis Standard", "addisstandard.com", "Ethiopia"),
-    _google("Sudan Tribune", "sudantribune.net", "Sudan"),
-    _google("Garowe Online", "garoweonline.com", "Somalia"),
-    _google("Hiiraan Online", "hiiraan.com", "Somalia"),
+    Feed("Daily News", "https://dailynews.co.tz/feed/", "Tanzania"),
 ]
+# These papers have no feed that we can read, so World Monitor finds them through Google News.
+# It asks once for each paper. We ask for four at a time, because Google turns away many requests.
+THROUGH_GOOGLE = {
+    "monitor.co.ug": Feed("Daily Monitor", "", "Uganda"), "nation.africa": Feed("Nation", "", "Kenya"),
+    "citizen.digital": Feed("Citizen Digital", "", "Kenya"), "thecitizen.co.tz": Feed("The Citizen", "", "Tanzania"),
+    "radiotamazuj.org": Feed("Radio Tamazuj", "", "South Sudan"), "addisstandard.com": Feed("Addis Standard", "", "Ethiopia"),
+    "sudantribune.net": Feed("Sudan Tribune", "", "Sudan"), "garoweonline.com": Feed("Garowe Online", "", "Somalia"),
+    "hiiraan.com": Feed("Hiiraan Online", "", "Somalia"),
+}
+
+
+def google_address(sites: list[str]) -> str:
+    wanted = "+OR+".join(f"site:{site}" for site in sites)
+    return f"https://news.google.com/rss/search?q=({wanted})+when:2d&hl=en-US&gl=US&ceid=US:en"
+
+
+def read_google(xml: bytes, sites: list[str], now: datetime) -> dict[str, list[Story]]:
+    """Sort the answer by newspaper, using the address that comes with each story."""
+    piles: dict[str, list] = {}
+    for item in ElementTree.fromstring(xml).iter("item"):
+        source = item.find("source")
+        host = urlparse(source.get("url", "")).hostname or "" if source is not None else ""
+        site = next((site for site in sites if host == site or host.endswith(f".{site}")), None)
+        if site:
+            piles.setdefault(site, []).append(tostring(item))
+    return {site: read_stories(b"<rss>" + b"".join(items) + b"</rss>", THROUGH_GOOGLE[site], now)
+            for site, items in piles.items()}
+
+
 TOPICS = [
     ("security", r"\b(?:kill|attack|shoot|shot|gun|bomb|blast|explo|army|troops|soldier|military|rebel|militia|police|"
                  r"terror|al[- ]shabaab|m23|adf\b|rsf\b|updf|clash|fight|war\b|murder|arrest|kidnap|abduct|raid|robber)"),
@@ -90,9 +110,15 @@ class HeadlineLayer(Layer):
     about = "Everything the papers wrote in the last two days, on any topic. Nothing here has been checked."
     refresh_every = timedelta(minutes=15)
 
+    pause = 3  # seconds between questions to Google
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stories: dict[str, list[Story]] = {}  # the last good answer from each feed
+
     def fetch(self) -> list[dict]:
         now = datetime.now(UTC)
-        feeds = FEEDS + MORE_FEEDS
+        feeds, silent, answered = FEEDS + MORE_FEEDS, [], 0
 
         def read(feed: Feed) -> list[Story] | None:
             try:
@@ -101,14 +127,29 @@ class HeadlineLayer(Layer):
                 return None
 
         with ThreadPoolExecutor(6) as pool:
-            answers = list(pool.map(read, feeds))
-        if all(answer is None for answer in answers):
+            for feed, stories in zip(feeds, pool.map(read, feeds)):
+                if stories is None:
+                    silent.append(feed.publisher)
+                else:
+                    self.stories[feed.url] = stories
+                    answered += 1
+        sites = list(THROUGH_GOOGLE)
+        for start in range(0, len(sites), 4):
+            group = sites[start:start + 4]
+            time.sleep(self.pause)
+            try:
+                found = read_google(download(google_address(group)).content, group, now)
+            except Exception:
+                found = {}
+            self.stories.update(found)
+            answered += len(found)
+            silent += [THROUGH_GOOGLE[site].publisher for site in group if site not in found]
+        if not answered:
             raise ConnectionError("no news feed answered")
-        down = sorted({feed.publisher for feed, answer in zip(feeds, answers) if answer is None})
-        self.looked_at = f"{sum(a is not None for a in answers)} of {len(feeds)} feeds"
-        if down:
-            self.looked_at += f" (no answer from {', '.join(down)})"
-        return to_items([story for answer in answers for story in answer or []], now)
+        self.looked_at = f"{answered} of {len(feeds) + len(sites)} feeds"
+        self.partial = f"nothing new from {', '.join(sorted(set(silent)))}" if silent else ""
+        # A feed that is silent now keeps its older stories, until they are two days old.
+        return to_items([story for stories in self.stories.values() for story in stories], now)
 
 
 def read_channel(page: str, channel: str, now: datetime) -> list[dict]:

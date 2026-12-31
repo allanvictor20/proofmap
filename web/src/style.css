@@ -123,7 +123,10 @@ nav + * { margin-top: 1rem; }
 .pin.bare svg { width: 1.375rem; height: 1.375rem; }
 .pin.bare .solid { stroke: #fff; stroke-width: 1.5; paint-order: stroke; }
 .pin.chosen span { outline: 4px solid var(--mark); outline-offset: 1px; }
-.pin b { position: absolute; left: 1rem; top: -0.625rem; padding: 0 0.25rem; color: #fff; background: var(--mark); font-size: 0.6875rem; line-height: 1rem; }
+.cluster { display: grid; grid-template-rows: 1fr 5px; background: #fff; border: 1.5px solid var(--ink); }
+.cluster b { place-self: center; font-size: 0.8125rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.cluster span { display: flex; overflow: hidden; }
+.cluster:hover { outline: 2px solid var(--ink); }
 
 .search { display: grid; gap: 0.25rem; }
 .search input { font: inherit; color: inherit; width: 100%; min-height: 2.75rem; padding: 0 0.75rem; background: #fff; border: 1px solid var(--quiet); }

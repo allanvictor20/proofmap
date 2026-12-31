@@ -11,7 +11,7 @@ function Table({ name, children }) {
     <section>
       <h2>{layer.title}</h2>
       {layer.items.length === 0 ? <p className="detail">{layerMessage(layer)}. {layer.last_error}</p> : children(layer.items)}
-      <p className="detail">{layer.about} From {layer.source}{layer.looked_at && `, ${layer.looked_at}`}.</p>
+      <p className="detail">{layer.about} From {layer.source}{layer.looked_at && `, ${layer.looked_at}`}. {layer.partial && `Only part of it arrived: ${layer.partial}.`}</p>
     </section>
   );
 }

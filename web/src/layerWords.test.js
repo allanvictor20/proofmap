@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS } from './icons.js';
-import { byGroup, layerMessage, matches, stack } from './layerWords.js';
+import { byGroup, cluster, countByLayer, layerMessage, matches } from './layerWords.js';
 
 const item = (id, latitude, longitude, more = {}) => ({ id, name: id, latitude, longitude, subtype: '', source: '', details: {}, ...more });
 
 describe('layers', () => {
-  it('puts items on one spot into one mark, and leaves out those with no place', () => {
-    const spots = stack([item('a', 1, 32), item('b', 1.001, 32), item('c', 2, 32), item('d', null, null)]);
-    expect(spots.map((spot) => spot.length)).toEqual([2, 1]);
+  it('joins marks that would overlap, and parts them when you zoom in', () => {
+    const news = { name: 'news' };
+    const power = { name: 'power' };
+    const pins = [[news, item('a', 1, 32)], [news, item('b', 1.1, 32)], [power, item('c', 1.2, 32)], [power, item('d', 9, 40)]]
+      .map(([layer, one]) => ({ layer, item: one }));
+    const zoomedTo = (scale) => (one) => ({ x: one.longitude * scale, y: one.latitude * scale });
+    const far = cluster(pins, zoomedTo(20));
+    expect(far.map((group) => group.pins.length)).toEqual([3, 1]);
+    expect(countByLayer(far[0].pins).map(([layer, count]) => [layer.name, count])).toEqual([['news', 2], ['power', 1]]);
+    expect(cluster(pins, zoomedTo(2000))).toHaveLength(4);
   });
 
   it('does not mistake silence for nothing', () => {

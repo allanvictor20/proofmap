@@ -28,6 +28,7 @@ function Help({ layer }) {
     <p className="detail">
       {layer.about} From {layer.source}.
       {layer.looked_at && <> Looked at {layer.looked_at}.</>}
+      {layer.partial && <> Only part of it arrived: {layer.partial}.</>}
       {layer.status === 'needs key' && (
         <> Get a free key at <a href={layer.key_url} target="_blank" rel="noreferrer">{new URL(layer.key_url).hostname}</a>, put it
           in a file called .env as {layer.key}=yourkey, and start proofmap again.</>

@@ -22,7 +22,7 @@ export default function App() {
   const [hidden, setHidden] = useState([]);
   const [atLeast, setAtLeast] = useState('low');
   const [tab, setTab] = useState('events');
-  const [chosen, setChosen] = useState(null); // { layer, id } or { layer, ids }
+  const [chosen, setChosen] = useState(null); // { layer, id }, or { places } for several in one spot
   const { layers, active, toggle: toggleLayer, setActive } = useLayers();
 
   useEffect(() => {
@@ -64,13 +64,17 @@ export default function App() {
   const selected = data.events.find((event) => event.id === selectedId);
   const close = useCallback(() => {
     setSelectedId(null);
-    setChosen(null);
+    setChosen((now) => now?.from ?? null); // back to the list it was opened from
   }, []);
 
   const drawnLayers = useMemo(() => layers.filter((layer) => active.includes(layer.name) && layer.items), [layers, active]);
   const chosenLayer = drawnLayers.find((layer) => layer.name === chosen?.layer);
   const chosenItem = chosenLayer?.items.find((item) => item.id === chosen.id);
-  const chosenStack = chosenLayer && chosen.ids ? chosenLayer.items.filter((item) => chosen.ids.includes(item.id)) : [];
+  const chosenStack = useMemo(() => {
+    const wanted = new Set((chosen?.places ?? []).map((place) => `${place.layer} ${place.id}`));
+    return drawnLayers.map((layer) => [layer, wanted.size ? layer.items.filter((item) => wanted.has(`${layer.name} ${item.id}`)) : []])
+      .filter(([, items]) => items.length > 0);
+  }, [chosen, drawnLayers]);
   function selectEvent(id) {
     setChosen(null);
     setSelectedId(id);
@@ -78,11 +82,11 @@ export default function App() {
   function selectItem(layer, id) {
     if (!active.includes(layer)) toggleLayer(layer); // such as a power station near an event
     setSelectedId(null);
-    setChosen({ layer, id });
+    setChosen((now) => ({ layer, id, from: now?.places ? now : now?.from }));
   }
-  function selectStack(layer, ids) {
+  function selectStack(places) {
     setSelectedId(null);
-    setChosen({ layer, ids });
+    setChosen({ places });
   }
 
   return (
@@ -105,7 +109,7 @@ export default function App() {
         ) : chosenItem ? (
           <ItemCard layer={chosenLayer} item={chosenItem} onSelect={selectItem} onClose={close} />
         ) : chosenStack.length > 0 ? (
-          <StackCard layer={chosenLayer} items={chosenStack} onSelect={selectItem} onClose={close} />
+          <StackCard groups={chosenStack} onSelect={selectItem} onClose={close} />
         ) : (
           <>
             <h1>proofmap</h1>

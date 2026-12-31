@@ -29,15 +29,23 @@ export function Nearby({ latitude, longitude, exceptId, onSelect }) {
   );
 }
 
-export function StackCard({ layer, items, onSelect, onClose }) {
+const LISTED = 30;
+
+export function StackCard({ groups, onSelect, onClose }) {
   const title = useRef(null);
   useEffect(() => title.current.focus(), []);
+  const total = groups.reduce((sum, [, items]) => sum + items.length, 0);
   return (
-    <article className="card" style={{ '--mark': colourOf(layer) }}>
+    <article className="card">
       <button type="button" className="back" onClick={onClose}>Back</button>
-      <h2 ref={title} tabIndex={-1}>{items.length} in one place</h2>
-      <p className="detail">{layer.title}</p>
-      <ul className="events">{items.map((item) => <ItemButton key={item.id} layer={layer} item={item} onSelect={onSelect} />)}</ul>
+      <h2 ref={title} tabIndex={-1}>{total} in one place</h2>
+      {groups.map(([layer, items]) => (
+        <section key={layer.name}>
+          <h3>{layer.title}</h3>
+          <ul className="events">{items.slice(0, LISTED).map((item) => <ItemButton key={item.id} layer={layer} item={item} onSelect={onSelect} />)}</ul>
+          {items.length > LISTED && <p className="detail">And {items.length - LISTED} more. Search for them in the Layers tab.</p>}
+        </section>
+      ))}
     </article>
   );
 }

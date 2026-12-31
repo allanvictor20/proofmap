@@ -67,10 +67,13 @@ def read_gdacs(xml: bytes) -> tuple[list[dict], int]:
             latitude, longitude = float(text(".//geo:lat")), float(text(".//geo:long"))
         except ValueError:
             continue
-        names = {country.name for country in COUNTRIES if country.name in text("g:country")}
-        if not in_east_africa(latitude, longitude) and not names:
-            continue
         kind = GDACS_KINDS.get(text("g:eventtype"), "disaster")
+        ours = any(country.name in text("g:country") for country in COUNTRIES)
+        # A drought covers several countries, so its middle can be outside the region.
+        if not in_east_africa(latitude, longitude) and not (kind == "drought" and ours):
+            continue
+        if kind == "wildfire":
+            continue  # hundreds of them, from the same satellites as our own fires
         items.append(make_item(
             f"gdacs:{text('g:eventtype')}{text('g:eventid')}", text("title"), latitude, longitude, subtype=kind,
             source="GDACS", url=text("link"), seen_at=parsedate_to_datetime(text("pubDate")),
@@ -83,7 +86,8 @@ def read_gdacs(xml: bytes) -> tuple[list[dict], int]:
 class DisasterLayer(Layer):
     name, title, group = "disasters", "Disaster alerts", "Nature and health"
     source = "GDACS (United Nations and European Union) and NASA EONET"
-    about = "Droughts, cyclones, floods and other disasters, as rated by the services that aid agencies use."
+    about = ("Droughts, cyclones, floods and other disasters, as rated by the services that aid agencies use. "
+             "Their wildfire notices are left out, because the Events tab has the same fires.")
     refresh_every = timedelta(minutes=30)
 
     def fetch(self) -> list[dict]:
@@ -100,6 +104,8 @@ class DisasterLayer(Layer):
                 spot = event["geometry"][-1]
                 if spot["type"] != "Point" or not in_east_africa(spot["coordinates"][1], spot["coordinates"][0]):
                     continue
+                if event["categories"][0]["id"] == "wildfires":
+                    continue
                 longitude, latitude = spot["coordinates"]
                 items.append(make_item(
                     f"eonet:{event['id']}", event["title"], latitude, longitude,
@@ -111,7 +117,8 @@ class DisasterLayer(Layer):
             failures.append(error)
         if len(failures) == 2:
             raise failures[0]
-        self.looked_at = f"{looked} alerts" + (", with one of the two services down" if failures else "")
+        self.looked_at = f"{looked} alerts"
+        self.partial = "one of the two services did not answer" if failures else ""
         return items
 
 
@@ -224,6 +231,7 @@ class RadioLayer(Layer):
         if len(failures) == len(COUNTRIES):
             raise failures[0]
         self.looked_at = f"{len(COUNTRIES) - len(failures)} countries"
+        self.partial = f"{len(failures)} countries did not answer" if failures else ""
         return items
 
 

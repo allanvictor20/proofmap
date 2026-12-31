@@ -41,7 +41,9 @@ def check_layers(names: list[str]) -> list[str]:
             failed.append(layer.name)
             print(f"FAILED  {layer.name}: {layer.last_error}")
             continue
-        print(f"works   {layer.name}: {len(layer.items)} found, looked at {layer.looked_at or 'the whole source'}")
+        print(f"{'partly' if layer.partial else 'works':8}{layer.name}: {len(layer.items)} found, looked at {layer.looked_at or 'the whole source'}")
+        if layer.partial:
+            print(f"          {layer.partial}")
         for item in layer.items[:2]:
             print(f"          - {item['name']}")
     return failed
@@ -51,7 +53,7 @@ def main() -> int:
     names = sys.argv[1:]
     print("This takes about two minutes.\n")
     failed = ([] if names else check_events()) + check_layers(names)
-    print(f"\nFailed: {', '.join(failed)}" if failed else "\nEverything that needs no key works.")
+    print(f"\nFailed: {', '.join(failed)}" if failed else "\nEvery source that needs no key answered.")
     return len(failed)
 
 

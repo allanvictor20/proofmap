@@ -15,7 +15,7 @@ export function layerMessage(layer, now = new Date()) {
     case 'stale':
       return `out of date, last worked ${ago(layer.last_success, now)}`;
     default:
-      return layer.count === 0 ? 'none found' : (layer.count ?? 0).toLocaleString();
+      return `${layer.count === 0 ? 'none found' : (layer.count ?? 0).toLocaleString()}${layer.partial ? ', partly' : ''}`;
   }
 }
 
@@ -28,17 +28,27 @@ export function byGroup(layers) {
   return [...groups];
 }
 
-// Many items can share one spot, such as every headline about a whole country.
-// They become one mark with a number, or most of them could never be opened.
-export function stack(items) {
-  const spots = new Map();
-  for (const item of items) {
-    if (item.latitude === null || item.longitude === null) continue;
-    const spot = `${item.latitude.toFixed(2)},${item.longitude.toFixed(2)}`;
-    if (!spots.has(spot)) spots.set(spot, []);
-    spots.get(spot).push(item);
+// Marks that would overlap at this zoom become one. The squares are fixed to the
+// ground, so groups stay the same while the map is dragged.
+export function cluster(pins, toPixels, size = 52) {
+  const cells = new Map();
+  for (const pin of pins) {
+    const { x, y } = toPixels(pin.item);
+    const cell = `${Math.floor(x / size)},${Math.floor(y / size)}`;
+    if (!cells.has(cell)) cells.set(cell, []);
+    cells.get(cell).push(pin);
   }
-  return [...spots.values()];
+  return [...cells.values()].map((group) => ({
+    pins: group,
+    latitude: group.reduce((sum, pin) => sum + pin.item.latitude, 0) / group.length,
+    longitude: group.reduce((sum, pin) => sum + pin.item.longitude, 0) / group.length,
+  }));
+}
+
+export function countByLayer(pins) {
+  const counts = new Map();
+  for (const { layer } of pins) counts.set(layer, (counts.get(layer) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
 export function matches(item, text) {

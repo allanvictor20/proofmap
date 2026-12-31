@@ -89,7 +89,7 @@ class InternetLayer(Layer):
             raise ConnectionError("IODA did not answer for any country")
         self.looked_at = f"{len(COUNTRIES) - len(failed)} of {len(COUNTRIES)} countries"
         if failed:
-            self.looked_at += f" (no answer for {', '.join(failed)})"
+            self.partial = f"no answer for {', '.join(failed)}"
         return [item for items in answers.values() for item in items or []]
 
 

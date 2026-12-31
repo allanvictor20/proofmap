@@ -60,7 +60,10 @@ Events are weighed for how sure we are. Layers are not, so each item shows its s
 - A layer downloads only while a page shows it. After a failure it waits twice as long each time.
 - Aircraft and ships that are too old are removed, because an old position looks like a current one.
 - Shared downloads are made once: aircraft and jamming use one sweep, and conflict layers use one set of files.
-- Items on one spot become one mark with a number. Otherwise a hundred headlines about “Kenya” would hide each other.
+- Marks that would overlap become one numbered mark, whose strip shows the kinds inside. Choosing it zooms in,
+  and opens a list once everything is in one spot. Aircraft, ships and satellites are never joined.
+- When only part of a layer arrives, it says which part is missing and keeps the last good data.
+- Wildfire notices from disaster services are left out, because they come from the same satellites as our fires.
 - Osiris’s cable map contains hundreds of invented lines, so ours is from ShadowBroker, which has only real cables.
 
 Left out of the three projects, and why:

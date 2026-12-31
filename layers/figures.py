@@ -5,6 +5,7 @@ East Africa. The formula here follows its published method, but with fewer input
 """
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -44,24 +45,34 @@ class CurrencyLayer(FigureLayer):
 class PriceLayer(FigureLayer):
     name, title, source = "prices", "World prices that matter here", "Yahoo Finance"
     refresh_every = timedelta(minutes=30)
+    pause = 2  # seconds: Yahoo turns away anyone who asks quickly
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: dict[str, dict] = {}
 
     def fetch(self) -> list[dict]:
-        rows, failure = [], None
+        missing, failure = [], None
         for symbol, (name, unit) in PRICES.items():
+            time.sleep(self.pause)
             try:
                 chart = download(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
                                  params={"range": "5d", "interval": "1d"}).json()["chart"]["result"][0]
                 closes = [c for c in chart["indicators"]["quote"][0]["close"] if c is not None]
                 price = chart["meta"]["regularMarketPrice"]
                 before = closes[-2] if len(closes) > 1 else None
-                rows.append({"name": name, "value": round(price, 2), "unit": unit,
-                             "change": round(100 * (price / before - 1), 1) if before else None})
+                self.rows[symbol] = {"name": name, "value": round(price, 2), "unit": unit,
+                                     "change": round(100 * (price / before - 1), 1) if before else None}
             except Exception as error:
+                missing.append(name)
                 failure = error
-        if not rows:
+        if len(missing) == len(PRICES):
             raise failure
-        self.looked_at = f"{len(rows)} of {len(PRICES)} prices"
-        return rows
+        self.refresh_every = timedelta(minutes=5 if missing else 30)
+        self.looked_at = f"{len(PRICES) - len(missing)} of {len(PRICES)} prices"
+        if missing:
+            self.partial = f"no new price for {', '.join(missing)} ({failure})"[:300]
+        return [self.rows[symbol] for symbol in PRICES if symbol in self.rows]
 
 
 class SpaceWeatherLayer(FigureLayer):
